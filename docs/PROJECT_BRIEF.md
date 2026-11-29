@@ -18,7 +18,7 @@ A local application using fictional synthetic data, with a compact dashboard and
 6. Tests, security checks, and user-facing documentation.
 
 ## Not part of the first milestone
-Real Shahsavand data, ERP integration, write actions, autonomous agents, paid hosting, complex forecasting, and digital-twin simulation. Each requires a separate proposal and explicit approval.
+Real organizational data, ERP integration, write actions, autonomous agents, paid hosting, complex forecasting, and digital-twin simulation. Each requires a separate proposal and explicit approval.
 
 ## Success criteria
 - A new developer can install and run the project using the documented steps.
