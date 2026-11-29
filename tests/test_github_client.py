@@ -99,7 +99,7 @@ def test_add_comment_includes_self_declared_actor_without_extra_comment_fetch():
             return httpx.Response(200,json=issue(12))
         if request.method=="POST":
             body=json.loads(request.content)["body"]
-            assert "Submitted by (self-declared): claude" in body
+            assert "Submitted by (self-declared):** claude" in body
             assert "AION-BRIDGE:RESULT" in body
             return httpx.Response(201,json={"html_url":"comment-url"})
         raise AssertionError("unexpected request")
