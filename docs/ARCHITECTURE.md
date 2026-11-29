@@ -39,7 +39,7 @@ These are proposals, not permission to add dependencies before the implementatio
 
 ## Trust boundaries
 - Never commit environment files, API keys, credentials, personal data, or company data.
-- Do not use Shahsavand data or connect to company systems without explicit authorization.
+- Do not use real company data or connect to company systems without explicit authorization.
 - Treat model output as untrusted input and validate all tool arguments.
 - Do not log secrets or sensitive records.
 
