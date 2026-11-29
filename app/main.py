@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager, closing
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -12,6 +12,7 @@ from app.db import connect, initialize_database
 from app.ai.provider import AIProvider, build_ai_provider
 from app.ai.agent import choose_tool, render_answer
 from app.tools.registry import list_tools, execute_tool
+from app.imports.csv_preview import CSVPreviewError, MAX_CSV_BYTES, parse_csv_preview
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "aion_demo.sqlite3"
@@ -62,6 +63,22 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
     @app.get("/api/health")
     def health():
         return {"status": "ok", "data_mode": "synthetic"}
+
+    @app.post("/api/import/preview")
+    async def preview_csv_import(request: Request):
+        """Validate a bounded CSV upload and return a preview; never persist uploaded data."""
+        media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if media_type not in {"text/csv", "application/csv", "application/vnd.ms-excel"}:
+            raise HTTPException(status_code=415, detail="فایل باید با نوع محتوای CSV ارسال شود.")
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > MAX_CSV_BYTES:
+                raise HTTPException(status_code=413, detail="حجم CSV نباید بیشتر از ۵ مگابایت باشد.")
+        try:
+            return parse_csv_preview(bytes(raw))
+        except CSVPreviewError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/tools")
     def available_tools():
