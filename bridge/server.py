@@ -282,6 +282,7 @@ class BearerAuthASGI:
             await send({"type": "http.response.body", "body": body})
             return
         now = time.monotonic()
+        retry_after = None
         async with self._rate_lock:
             requests = self._request_times.setdefault(authenticated_actor, deque())
             cutoff = now - self.window_seconds
@@ -289,18 +290,20 @@ class BearerAuthASGI:
                 requests.popleft()
             if len(requests) >= self.requests_per_minute:
                 retry_after = max(1, math.ceil(self.window_seconds - (now - requests[0])))
-                body = json.dumps({"error": "rate_limited"}).encode("utf-8")
-                await send({
-                    "type": "http.response.start", "status": 429,
-                    "headers": [
-                        (b"content-type", b"application/json"),
-                        (b"content-length", str(len(body)).encode()),
-                        (b"retry-after", str(retry_after).encode()),
-                    ],
-                })
-                await send({"type": "http.response.body", "body": body})
-                return
-            requests.append(now)
+            else:
+                requests.append(now)
+        if retry_after is not None:
+            body = json.dumps({"error": "rate_limited"}).encode("utf-8")
+            await send({
+                "type": "http.response.start", "status": 429,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                    (b"retry-after", str(retry_after).encode()),
+                ],
+            })
+            await send({"type": "http.response.body", "body": body})
+            return
         context_token = CURRENT_ACTOR.set(authenticated_actor)
         try:
             await self.app(scope, receive, send)
