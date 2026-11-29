@@ -39,3 +39,10 @@
 - Restricted task creation to ChatGPT and owner identities while allowing Claude to read tasks and submit work results/reviews/status.
 - Added a separate SQLite audit log for tool actions, outcomes, actor identity, and minimal non-sensitive metadata.
 - Added tests for identity mapping, permission denial, audit recording, and prevention of actor spoofing.
+
+## Unreleased — Container deployment
+
+- Added a non-root Python 3.11 Docker image and loopback-only Docker Compose service.
+- Added persistent volume for operations and audit databases, container health checks, and Docker build verification in CI.
+- Excluded local secrets and data from the Docker build context.
+- Documented network, secret, and production readiness gates.
