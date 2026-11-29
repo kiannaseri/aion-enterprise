@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>AION Enterprise | Operational Intelligence</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">A</span><div><strong>AION</strong><small>ENTERPRISE INTELLIGENCE</small></div></div>
+    <div class="top-meta"><span class="live-dot"></span> محیط نمایشی · داده‌های کاملاً ساختگی</div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div><p class="eyebrow">OPERATIONAL OVERVIEW / 30 DAYS</p><h1>نمای کلی عملیات</h1><p class="muted">تصویر یکپارچه از فروش، تولید، ضایعات و موجودی</p></div>
+      <span class="demo-pill">SYNTHETIC DATA</span>
+    </section>
+    <section id="kpis" class="kpi-grid" aria-live="polite">
+      <article class="kpi"><span>درآمد فروش · ریال</span><strong>در حال بارگذاری…</strong></article>
+    </section>
+    <section class="panel trend-panel">
+      <div class="panel-heading"><div><p class="eyebrow">PERFORMANCE</p><h2>روند فروش روزانه</h2></div><span class="muted">۳۰ روز اخیر</span></div>
+      <div id="trend" class="trend" aria-label="نمودار روند فروش"></div>
+    </section>
+    <section class="panel analyst-panel">
+      <div class="panel-heading"><div><p class="eyebrow">EVIDENCE-FIRST ANALYST</p><h2>تحلیل‌گر AION</h2></div><span class="status-chip">READ ONLY</span></div>
+      <p class="muted">سؤال مدیریتی خود را بپرسید. محاسبات با SQL انجام می‌شوند و پاسخ همراه شواهد است.</p>
+      <form id="analyst-form"><input id="question" maxlength="500" placeholder="مثلاً نرخ ضایعات چقدر است؟" required><button type="submit">تحلیل کن</button></form>
+      <div class="suggestions"><button type="button" data-question="نرخ ضایعات چقدر است؟">نرخ ضایعات</button><button type="button" data-question="مجموع فروش چقدر است؟">مجموع فروش</button><button type="button" data-question="محصول پرفروش کدام است؟">محصول پرفروش</button></div>
+      <div id="answer" class="answer" aria-live="polite">برای شروع یکی از سؤال‌های پیشنهادی را انتخاب کنید.</div>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">LATEST RECORDS</p><h2>آخرین داده‌های عملیاتی</h2></div></div>
+      <div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>منطقه</th><th>محصول</th><th>فروش (واحد)</th><th>تولید</th><th>ضایعات</th></tr></thead><tbody id="operations"></tbody></table></div>
+    </section>
+    <footer> AION MVP · Local demo · No production systems connected · All figures are fictional</footer>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
