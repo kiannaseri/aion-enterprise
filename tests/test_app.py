@@ -99,3 +99,15 @@ def test_injected_ai_provider_only_explains_sql_evidence(tmp_path):
     assert result["ai_mode"]=="test-provider"
     assert result["explanation"]=="توضیح آزمایشی مبتنی بر شواهد"
     assert result["evidence"][0]["revenue_irr"]>0
+
+def test_analyst_supports_production_inventory_and_region(tmp_path):
+    client,_=client_for(tmp_path)
+    production=ask(client,"مجموع تولید چقدر است؟")
+    inventory=ask(client,"موجودی انبار چقدر است؟")
+    region=ask(client,"کدام منطقه بیشترین فروش را دارد؟")
+    assert production["metric"]=="production_units"
+    assert production["evidence"][0]["production_units"]==50_246
+    assert inventory["metric"]=="latest_inventory_units"
+    assert inventory["evidence"][0]["inventory_units"]==14_040
+    assert region["metric"]=="top_region_by_revenue"
+    assert region["evidence"][0]["region"]=="South"
