@@ -27,6 +27,7 @@ GitHub preserves the actual comment author, timestamp, and history. The actual G
 | `submit_result` | Post implementation report under the authenticated actor | Creates a comment |
 | `submit_review` | Post a review note (`looks_good`, `changes_requested`, `comment`) | Creates a comment only; does not approve a PR |
 | `update_status` | Record a status update under the authenticated actor | Creates a comment only; does not close an issue |
+| `get_audit_events` | Read recent minimal audit metadata | Read-only; owner token only |
 
 There is deliberately no tool for deleting issues, editing source files, merging pull requests, changing repository settings, or accessing other repositories. `create_task` is restricted to the ChatGPT and owner tokens; Claude can read assigned tasks and submit results, reviews, and status updates.
 
@@ -87,3 +88,6 @@ The same authenticated MCP endpoint also exposes the read-only analytics catalog
 These tools use fixed parameterized SQL against the configured SQLite database, open it read-only, and return source/method evidence with every result. They accept optional inclusive `start_date` and `end_date` ISO dates. They do not execute SQL supplied by a model and cannot write business records.
 
 The unified MCP endpoint is still a development build. Keep synthetic data only until per-tool role permissions, audit retention, data minimization, rate limits, and deployment controls are independently reviewed.
+
+
+The owner-only `get_audit_events` tool reads the newest audit events from the separate audit database. It exposes actor, action, outcome, timestamp, resource identifier, and bounded non-sensitive metadata only. It does not expose prompts, full task descriptions, result text, tokens, or database contents.
