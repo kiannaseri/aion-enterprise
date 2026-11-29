@@ -1,6 +1,7 @@
 """AION read-only demo API."""
 from __future__ import annotations
 from contextlib import closing
+from contextlib import asynccontextmanager
 from datetime import date,timedelta
 from pathlib import Path
 from fastapi import FastAPI
@@ -16,14 +17,21 @@ class AnalystRequest(BaseModel):
 def normalize(q):
     return " ".join(q.strip().lower().replace("ي","ی").replace("ك","ک").replace("\u200c"," ").split())
 def period(db):
-    end=db.execute("SELECT MAX(operation_date) FROM daily_operations").fetchone()[0]
-    return (date.fromisoformat(end)-timedelta(days=29)).isoformat(),end if end else (None,None)
+    end = db.execute("SELECT MAX(operation_date) FROM daily_operations").fetchone()[0]
+    if end is None:
+        return None, None
+    start = (date.fromisoformat(end) - timedelta(days=29)).isoformat()
+    return start, end
 def no_data(q,start=None,end=None):
     return {"supported":False,"question":q,"answer":"برای این بازه داده کافی وجود ندارد؛ نمی‌توانم با اطمینان پاسخ بدهم.",
     "period":{"days":30,"start":start,"end":end},"evidence":[],"data_mode":"synthetic"}
 def create_app(db_path: str|Path=DEFAULT_DB):
-    path=Path(db_path); initialize_database(path)
-    app=FastAPI(title="AION Enterprise",description="Evidence-first synthetic data demo",version="0.2.1")
+    path = Path(db_path)
+    @asynccontextmanager
+    async def lifespan(application):
+        initialize_database(path)
+        yield
+    app=FastAPI(title="AION Enterprise",description="Evidence-first synthetic data demo",version="0.2.2",lifespan=lifespan)
     app.mount("/static",StaticFiles(directory=BASE_DIR/"static"),name="static")
     @app.get("/",include_in_schema=False)
     def dashboard(): return FileResponse(BASE_DIR/"static"/"index.html")
