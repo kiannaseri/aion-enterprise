@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import unicodedata
 from datetime import date
 from typing import Any
 
@@ -77,7 +78,8 @@ def parse_csv_preview(raw: bytes) -> dict[str, Any]:
                 raise CSVPreviewError(f"Row {row_number}: unexpected extra columns.")
             if all(not (value or "").strip() for value in raw_row.values()):
                 continue
-            if row_number > MAX_CSV_ROWS + 1:
+            row_count += 1
+            if row_count > MAX_CSV_ROWS:
                 raise CSVPreviewError(f"CSV exceeds the {MAX_CSV_ROWS:,} row limit.")
             if any(value is None for value in raw_row.values()):
                 raise CSVPreviewError(f"Row {row_number}: one or more cells are missing.")
@@ -86,6 +88,8 @@ def parse_csv_preview(raw: bytes) -> dict[str, Any]:
             for column, value in values.items():
                 if len(value) > 500:
                     raise CSVPreviewError(f"Row {row_number}: {column} is too long.")
+                if any(unicodedata.category(char) == "Cc" for char in value):
+                    raise CSVPreviewError(f"Row {row_number}: {column} contains a control character.")
                 if value.lstrip().startswith(("=", "+", "-", "@")):
                     raise CSVPreviewError(f"Row {row_number}: formula-like cell is not allowed.")
 
@@ -119,7 +123,6 @@ def parse_csv_preview(raw: bytes) -> dict[str, Any]:
                 "product": values["product"],
                 **numeric,
             }
-            row_count += 1
             for column in totals:
                 totals[column] += numeric[column]
             min_date = date_text if min_date is None else min(min_date, date_text)

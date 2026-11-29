@@ -62,3 +62,17 @@ def test_csv_preview_enforces_row_limit():
     payload = (HEADER + chr(10).join(rows) + chr(10)).encode()
     with pytest.raises(CSVPreviewError, match="row limit"):
         parse_csv_preview(payload)
+
+
+
+def test_csv_preview_ignores_blank_records_when_enforcing_row_limit():
+    blank_records = ",,,,,,,\n" * 10_001
+    payload = (HEADER + blank_records + ROWS.splitlines(keepends=True)[0]).encode("utf-8")
+    result = parse_csv_preview(payload)
+    assert result["row_count"] == 1
+
+
+def test_csv_preview_rejects_control_characters_in_text_fields():
+    bad_row = "2026-01-01,North\x00Zone,Black Tea 500g,10,1000,12,1,20\n"
+    with pytest.raises(CSVPreviewError, match="control character"):
+        parse_csv_preview((HEADER + bad_row).encode("utf-8"))
