@@ -9,7 +9,7 @@ Anthropic's current Help Center says custom remote MCP connectors are available 
 ## Prerequisites
 
 - A public HTTPS URL for the MCP endpoint (standard port 443).
-- `AION_BRIDGE_TOKEN` configured on the host as a secret.
+- `AION_BRIDGE_CLAUDE_TOKEN` configured on the host as a secret.
 - `GITHUB_TOKEN` configured on the host as a secret.
 - The bridge's public hostname included in `AION_BRIDGE_ALLOWED_HOSTS`.
 - `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS` contains the GitHub username that owns the server's fine-grained token. Untrusted public issue/comment authors are ignored.
@@ -23,7 +23,7 @@ Anthropic's current Help Center says custom remote MCP connectors are available 
 4. Enter the deployed MCP URL, including its `/mcp` path.
 5. Under **Request headers**, add:
    - Header name: `Authorization`
-   - Header value: `Bearer <AION_BRIDGE_TOKEN>`
+   - Header value: `Bearer <AION_BRIDGE_CLAUDE_TOKEN>`
 6. Finish configuring the connector and enable it in the conversation.
 7. Test with `list_tasks` before creating or commenting on an issue.
 
@@ -31,7 +31,7 @@ Anthropic's current Help Center says custom remote MCP connectors are available 
 
 Claude's remote connector reaches the server from Anthropic's cloud infrastructure, not from the user's browser. A localhost URL, private LAN address, or server reachable only through a VPN will not work. The endpoint must be publicly reachable over HTTPS on port 443.
 
-Never paste the GitHub token into Claude chat. The GitHub token stays on the server; Claude receives only the dedicated Bridge bearer credential through connector settings. Anthropic documents fixed request headers for API keys or bearer tokens; this server uses that option rather than OAuth.
+Never paste the GitHub token into Claude chat. The GitHub token stays on the server; Claude receives only the dedicated Claude bearer credential through connector settings. This token is mapped to the `claude` actor; the caller cannot choose its own identity in tool arguments. Anthropic documents fixed request headers for API keys or bearer tokens; this server uses that option rather than OAuth.
 
 See the official [Claude remote MCP connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) for current UI and network requirements.
 
