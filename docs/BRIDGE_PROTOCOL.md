@@ -1,0 +1,55 @@
+# AION Bridge Protocol
+
+**Status:** Phase 1 implementation | **Transport:** MCP Streamable HTTP | **Mailbox:** GitHub Issues
+
+## Purpose
+
+AION Bridge gives ChatGPT and Claude Web a shared, auditable task mailbox without calling either model's paid API. GitHub Issues are the source of truth. ChatGPT uses its connected GitHub tools; Claude Web uses the custom remote MCP connector.
+
+## Message model
+
+Every task is a GitHub Issue carrying the `aion-bridge` label. The issue body records the task owner, priority, initial status, and description. Follow-up messages are comments with machine-readable markers:
+
+- `<!-- AION-BRIDGE:TASK -->`
+- `<!-- AION-BRIDGE:RESULT -->`
+- `<!-- AION-BRIDGE:REVIEW -->`
+- `<!-- AION-BRIDGE:STATUS -->`
+
+GitHub preserves author, timestamp, and the complete history. Pull requests are excluded from task listings.
+
+## MCP tools
+
+| Tool | Purpose | Effect |
+|---|---|---|
+| `list_tasks` | List labelled tasks | Read-only |
+| `get_task` | Read one labelled task | Read-only |
+| `create_task` | Create a task issue | Creates an issue |
+| `submit_result` | Post implementation report | Creates a comment |
+| `submit_review` | Post a structured review | Creates a comment only; does not approve a PR |
+| `update_status` | Record a status update | Creates a comment only; does not close an issue |
+
+There is deliberately no tool for deleting issues, editing source files, merging pull requests, changing repository settings, or accessing other repositories.
+
+## Security boundaries
+
+- Claude's connector authenticates to this server with a fixed `Authorization: Bearer` request header.
+- The server separately uses a fine-grained GitHub token with access to this repository's Issues only (read/write) and Metadata (read).
+- The bridge validates the `aion-bridge` label before exposing or commenting on an issue.
+- Inputs have length and enum validation; errors never include authorization headers.
+- Tokens are environment secrets, never repository files or issue content.
+- Do not submit real company data, personal data, passwords, API keys, or confidential material.
+- The server is read/write only for GitHub Issues and comments; code changes remain normal branch/PR work.
+
+## Operating model
+
+1. ChatGPT or the user creates a task assigned to Claude.
+2. Claude calls `list_tasks` and `get_task`, performs the assigned work, and submits a result or review.
+3. ChatGPT reads the same issue and comments using the connected GitHub integration.
+4. ChatGPT may create a follow-up task or review response.
+5. The repository owner approves all code merges.
+
+The bridge transports messages; it does not wake Claude, run Claude in the background, or guarantee an automatic response while Claude Web is closed.
+
+## Current phase limitation
+
+Phase 1 provides the server, GitHub mailbox adapter, MCP tools, input validation, and tests. It is not deployed to a public HTTPS endpoint yet. Claude Web cannot connect until a later deployment phase supplies an HTTPS URL on port 443 and the two server secrets. No model API key is required.
