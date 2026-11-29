@@ -248,3 +248,16 @@ def test_agent_returns_unsupported_for_question_without_tool(tmp_path):
     assert result["supported"] is False
     assert result["tool"] is None
     assert result["evidence"]==[]
+
+
+def test_empty_selected_period_is_reported_as_no_data_not_zero(tmp_path):
+    client,_=client_for(tmp_path)
+    params={"start_date":"2025-01-01","end_date":"2025-01-31"}
+    summary=client.get("/api/summary",params=params).json()
+    analyst=client.post("/api/analyst",json={"question":"مجموع فروش چقدر است؟",**params}).json()
+    tool=client.post("/api/tools/sales_summary",json=params).json()
+    agent=client.post("/api/agent/ask",json={"question":"مجموع فروش چقدر است؟",**params}).json()
+    assert summary["data_available"] is False
+    assert analyst["supported"] is False and analyst["period"]==params
+    assert tool["data"] is None and tool["evidence"]["rows_found"]==0
+    assert agent["supported"] is False
