@@ -65,7 +65,7 @@ def test_actor_and_status_are_validated_before_network_call():
     bridge=make_bridge(lambda request: (_ for _ in ()).throw(AssertionError("network should not be called")))
     with pytest.raises(ValueError): run(bridge.update_status(1,"outsider","queued"))
     with pytest.raises(ValueError): run(bridge.update_status(1,"claude","delete_everything"))
-    with pytest.raises(ValueError): run(bridge.submit_review(1,"claude","approved","looks good"))
+    with pytest.raises(ValueError): run(bridge.submit_review(1,"claude","approved","looks good","a"*40))
     run(bridge.close())
 
 def test_get_task_filters_untrusted_comments_and_derives_latest_status():
@@ -108,3 +108,20 @@ def test_add_comment_includes_self_declared_actor_without_extra_comment_fetch():
     run(bridge.close())
     assert result["actor_attribution"].startswith("self-declared")
     assert calls==["/repos/owner/repo/issues/12","/repos/owner/repo/issues/12/comments"]
+
+def test_review_requires_and_records_exact_commit_sha():
+    calls=[]
+    def handler(request):
+        calls.append(request.method)
+        if request.method=="GET":
+            return httpx.Response(200,json=issue(15))
+        payload=json.loads(request.content)
+        assert "Reviewed revision:** PR #7 at " + "a"*40 in payload["body"]
+        return httpx.Response(201,json={"html_url":"review-comment"})
+    bridge=make_bridge(handler)
+    with pytest.raises(ValueError):
+        run(bridge.submit_review(15,"claude","looks_good","Reviewed","not-a-sha"))
+    result=run(bridge.submit_review(15,"claude","looks_good","Reviewed","a"*40,pr_number=7))
+    run(bridge.close())
+    assert result["comment_url"]=="review-comment"
+    assert calls==["GET","GET","POST"]
