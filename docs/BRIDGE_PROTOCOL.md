@@ -55,3 +55,15 @@ The bridge transports messages; it does not wake Claude, run Claude in the backg
 ## Current phase limitation
 
 Phase 1 provides the server, GitHub mailbox adapter, MCP tools, input validation, and tests. It is not deployed to a public HTTPS endpoint yet. Claude Web cannot connect until a later deployment phase supplies an HTTPS URL on port 443 and the two server secrets. No model API key is required.
+
+
+## Local Windows smoke test
+
+For local development, copy the example environment file and fill the GitHub token, Bridge token, and trusted author username. Then run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\run_bridge.ps1
+```
+
+The script creates the Python environment and starts the MCP server on localhost. This is only for local testing with an MCP inspector. Claude Web's remote connector cannot reach localhost; a public HTTPS deployment on port 443 is required before connecting Claude Web.
