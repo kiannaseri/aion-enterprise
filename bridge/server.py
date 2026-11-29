@@ -32,6 +32,7 @@ TOOL_ACCESS = {
     # Claude can work on assigned tasks and submit reviews/results, but only
     # ChatGPT or the human owner can create new work items.
     "create_task": {"chatgpt", "user"},
+    "get_audit_events": {"user"},
 }
 
 
@@ -177,6 +178,15 @@ def _build_mcp_server(
         except Exception:
             audit.record(actor=CURRENT_ACTOR.get(), action=name, outcome="failure")
             raise
+
+    @server.tool()
+    async def get_audit_events(limit: int = 50) -> list[dict[str, Any]]:
+        """Read recent MCP audit metadata. Owner token only; prompts and result payloads are not stored."""
+        actor = _authorize_tool("get_audit_events", audit)
+        safe_limit = max(1, min(int(limit), 200))
+        events = audit.list_recent(safe_limit)
+        audit.record(actor=actor, action="get_audit_events", details={"limit": safe_limit})
+        return events
 
     @server.tool()
     async def list_analytics_tools() -> list[dict[str, Any]]:
