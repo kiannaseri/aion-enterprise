@@ -95,4 +95,4 @@ The owner-only `get_audit_events` tool reads the newest audit events from the se
 
 ## Request rate limiting
 
-The unified MCP endpoint applies an in-memory fixed-window limit of 120 authenticated HTTP requests per minute per actor by default. Configure AION_MCP_RATE_LIMIT_PER_MINUTE to a positive integer to change the limit. The unauthenticated /health route is exempt; rejected requests receive HTTP 429 and a Retry-After header. This is a single-process safety guard, not a distributed limiter. Before running multiple workers or replicas, replace it with a shared rate-limit store at the edge or in a dedicated service.
+The unified MCP endpoint applies an in-memory sliding-window limit of 120 authenticated HTTP requests per minute per actor by default. Configure AION_MCP_RATE_LIMIT_PER_MINUTE to a positive integer to change the limit. The unauthenticated /health route is exempt; rejected requests receive HTTP 429 and a Retry-After header. This is a single-process safety guard, not a distributed limiter. Before running multiple workers or replicas, replace it with a shared rate-limit store at the edge or in a dedicated service.
