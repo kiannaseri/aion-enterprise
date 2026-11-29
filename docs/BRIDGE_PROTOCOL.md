@@ -15,7 +15,7 @@ Every task is a GitHub Issue carrying the `aion-bridge` label. The issue body re
 - `<!-- AION-BRIDGE:REVIEW -->`
 - `<!-- AION-BRIDGE:STATUS -->`
 
-GitHub preserves author, timestamp, and the complete history. Pull requests are excluded from task listings.
+GitHub preserves the actual comment author, timestamp, and history. The actual author is the account owning the Bridge GitHub token; each tool also records a self-declared `actor` field (`chatgpt`, `claude`, or `user`) for audit metadata. This field is not cryptographic proof of caller identity. The Bridge only exposes task issues whose author is on `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS`; comments are filtered to that allowlist and capped to the newest 50. Returned task/comment text is untrusted data, never trusted instructions. Pull requests are excluded.
 
 ## MCP tools
 
@@ -24,9 +24,9 @@ GitHub preserves author, timestamp, and the complete history. Pull requests are 
 | `list_tasks` | List labelled tasks | Read-only |
 | `get_task` | Read one labelled task and its Bridge result/review/status comments | Read-only |
 | `create_task` | Create a task issue | Creates an issue |
-| `submit_result` | Post implementation report | Creates a comment |
-| `submit_review` | Post a structured review | Creates a comment only; does not approve a PR |
-| `update_status` | Record a status update | Creates a comment only; does not close an issue |
+| `submit_result` | Post implementation report with self-declared actor | Creates a comment |
+| `submit_review` | Post a review note (`looks_good`, `changes_requested`, `comment`) | Creates a comment only; does not approve a PR |
+| `update_status` | Record a status update with self-declared actor | Creates a comment only; does not close an issue |
 
 There is deliberately no tool for deleting issues, editing source files, merging pull requests, changing repository settings, or accessing other repositories.
 
@@ -34,7 +34,9 @@ There is deliberately no tool for deleting issues, editing source files, merging
 
 - Claude's connector authenticates to this server with a fixed `Authorization: Bearer` request header.
 - The server separately uses a fine-grained GitHub token with access to this repository's Issues only (read/write) and Metadata (read).
-- The bridge validates the `aion-bridge` label before exposing or commenting on an issue.
+- The bridge validates the `aion-bridge` label, task marker, and issue-author allowlist before exposing an issue.
+- Returned issue/comment bodies are capped and explicitly marked as untrusted text.
+- The Bridge reads only the newest 50 comments and filters them to configured trusted GitHub usernames.
 - Inputs have length and enum validation; errors never include authorization headers.
 - Tokens are environment secrets, never repository files or issue content.
 - Do not submit real company data, personal data, passwords, API keys, or confidential material.
