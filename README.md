@@ -26,6 +26,7 @@ AION is an early-stage project exploring how organizations can turn operational 
 - [AI provider configuration](docs/AI_PROVIDER.md)
 - [MVP implementation notes](docs/MVP_DAY1.md)
 - [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md)
 - [AI collaboration and review protocol](docs/AI_REVIEW_PROTOCOL.md)
 
 ## Project status
