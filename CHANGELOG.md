@@ -32,3 +32,10 @@
 - Added shared Bearer authentication, transport host validation, and lifecycle cleanup.
 - Added integration coverage for the full MCP tool catalog and an end-to-end sales-summary tool call.
 - Reused the same fixed SQL analytics registry for REST and MCP; no arbitrary SQL or business writes are exposed.
+
+## Unreleased — Agent identity and audit
+
+- Added separate Claude, ChatGPT, and owner bearer tokens; MCP actors are derived from the validated token, not caller-supplied arguments.
+- Restricted task creation to ChatGPT and owner identities while allowing Claude to read tasks and submit work results/reviews/status.
+- Added a separate SQLite audit log for tool actions, outcomes, actor identity, and minimal non-sensitive metadata.
+- Added tests for identity mapping, permission denial, audit recording, and prevention of actor spoofing.
