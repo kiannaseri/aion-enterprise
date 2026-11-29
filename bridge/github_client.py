@@ -140,7 +140,30 @@ class GitHubBridge:
         issue = await self._request("GET", f"{self._issues_path}/{issue_number}")
         if not self._is_bridge_issue(issue):
             raise BridgeError("Issue is not an AION Bridge task")
-        return self._task_summary(issue)
+        comments = await self._request(
+            "GET",
+            f"{self._issues_path}/{issue_number}/comments",
+            params={"per_page": 100, "sort": "created", "direction": "asc"},
+        )
+        summary = self._task_summary(issue)
+        summary["comments"] = [
+            {
+                "url": comment.get("html_url"),
+                "author": (comment.get("user") or {}).get("login"),
+                "created_at": comment.get("created_at"),
+                "body": comment.get("body"),
+            }
+            for comment in comments
+            if any(
+                marker in (comment.get("body") or "")
+                for marker in (
+                    "AION-BRIDGE:RESULT",
+                    "AION-BRIDGE:REVIEW",
+                    "AION-BRIDGE:STATUS",
+                )
+            )
+        ]
+        return summary
 
     @staticmethod
     def _validate_issue_number(issue_number: int) -> None:
