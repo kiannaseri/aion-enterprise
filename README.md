@@ -28,6 +28,7 @@ AION is an early-stage project exploring how organizations can turn operational 
 - [Unified MCP collaboration protocol](docs/BRIDGE_PROTOCOL.md)
 - [Claude Web connector setup](docs/CLAUDE_WEB_SETUP.md)
 - [Container deployment](docs/DEPLOYMENT.md)
+- [Operations, backups, restore, and incident runbook](docs/OPERATIONS_RUNBOOK.md)
 - [Read-only CSV import preview](docs/CSV_IMPORT.md)
 - [MVP implementation notes](docs/MVP_DAY1.md)
 - [Changelog](CHANGELOG.md)
