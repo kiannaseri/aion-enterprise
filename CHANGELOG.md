@@ -10,3 +10,11 @@
 - Enforced read-only SQLite connections for reporting endpoints and closed connections explicitly.
 - Replaced unsafe HTML interpolation for data values with DOM text rendering.
 - Added deterministic expected-value, date-filter, and read-only tests.
+
+
+## Unreleased — Read-only tool registry
+
+- Added a discoverable allowlist of six fixed SQL analytics tools for sales, products, regions, scrap, inventory, and daily trends.
+- Added API discovery and invocation endpoints with inclusive date-range validation.
+- Added tests for tool outputs, evidence metadata, unknown tool rejection, and read-only behavior.
+- Documented security boundaries and the remaining RBAC/authentication requirements.
