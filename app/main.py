@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from app.db import connect, initialize_database
 from app.ai.provider import AIProvider, build_ai_provider
+from app.ai.agent import choose_tool, render_answer
 from app.tools.registry import list_tools, execute_tool
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -93,7 +94,14 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
             if start is None:
                 return {"period_start": None, "period_end": None, "revenue_irr": 0, "units_sold": 0,
                         "production_units": 0, "scrap_units": 0, "scrap_rate_percent": 0,
-                        "inventory_units_latest_day": 0, "data_mode": "synthetic"}
+                        "inventory_units_latest_day": 0, "data_available": False, "data_mode": "synthetic"}
+            if db.execute(
+                "SELECT 1 FROM daily_operations WHERE operation_date BETWEEN ? AND ? LIMIT 1",
+                (start, end),
+            ).fetchone() is None:
+                return {"period_start": start, "period_end": end, "revenue_irr": 0, "units_sold": 0,
+                        "production_units": 0, "scrap_units": 0, "scrap_rate_percent": 0,
+                        "inventory_units_latest_day": 0, "data_available": False, "data_mode": "synthetic"}
             row = db.execute("""SELECT SUM(revenue_irr) revenue, SUM(units_sold) units,
                 SUM(production_units) production, SUM(scrap_units) scrap
                 FROM daily_operations WHERE operation_date BETWEEN ? AND ?""", (start, end)).fetchone()
@@ -102,7 +110,7 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
         return {"period_start": start, "period_end": end, "revenue_irr": int(row["revenue"] or 0),
                 "units_sold": int(row["units"] or 0), "production_units": production, "scrap_units": scrap,
                 "scrap_rate_percent": round(scrap / production * 100, 2) if production else 0,
-                "inventory_units_latest_day": int(inventory or 0), "data_mode": "synthetic"}
+                "inventory_units_latest_day": int(inventory or 0), "data_available": True, "data_mode": "synthetic"}
 
     @app.get("/api/trends")
     def trends(start_date: date | None = None, end_date: date | None = None):
@@ -147,6 +155,49 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
                           "evidence": {"revenue_irr": int(region["revenue"])}})
         return {"period": {"start": start, "end": end}, "insights": items, "data_mode": "synthetic"}
 
+    @app.post("/api/agent/ask")
+    def agent_ask(req: AnalystRequest):
+        """Use a local model only to select an allowlisted tool; SQL supplies every fact."""
+        with closing(connect(path, readonly=True)) as db:
+            start, end = period(db, req.start_date, req.end_date)
+            if start is None:
+                return no_data(req.question)
+            tool_name, selection_mode = choose_tool(req.question, provider)
+            if tool_name is None:
+                return {
+                    "supported": False,
+                    "question": req.question,
+                    "answer": "برای این سؤال ابزار تحلیلی پشتیبانی‌شده‌ای پیدا نشد؛ بنابراین پاسخ عددی ارائه نمی‌کنم.",
+                    "tool": None,
+                    "selection_mode": selection_mode,
+                    "period": {"start": start, "end": end},
+                    "data": None,
+                    "evidence": [],
+                    "data_mode": "synthetic",
+                }
+            result = execute_tool(tool_name, db, start, end)
+            answer = render_answer(tool_name, result["data"])
+            if answer is None:
+                return no_data(req.question, start, end)
+            explanation = None
+            try:
+                explanation = provider.explain(req.question, answer, [result["evidence"], result["data"]])
+            except Exception:
+                explanation = None
+            return {
+                "supported": True,
+                "question": req.question,
+                "tool": tool_name,
+                "selection_mode": selection_mode,
+                "answer": answer,
+                "explanation": explanation,
+                "ai_mode": provider.name,
+                "period": {"start": start, "end": end},
+                "data": result["data"],
+                "evidence": [result["evidence"]],
+                "data_mode": "synthetic",
+            }
+
     @app.post("/api/analyst")
     def analyst(req: AnalystRequest):
         q = normalize(req.question)
@@ -154,6 +205,11 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
             start, end = period(db, req.start_date, req.end_date)
             if start is None:
                 return no_data(req.question)
+            if db.execute(
+                "SELECT 1 FROM daily_operations WHERE operation_date BETWEEN ? AND ? LIMIT 1",
+                (start, end),
+            ).fetchone() is None:
+                return no_data(req.question, start, end)
             where, params = "operation_date BETWEEN ? AND ?", (start, end)
             def result(metric, answer, evidence):
                 cited = [{"source": "daily_operations", "calculation": "deterministic SQL aggregation", **evidence}]

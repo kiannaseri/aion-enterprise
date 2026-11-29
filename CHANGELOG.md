@@ -46,3 +46,12 @@
 - Added persistent volume for operations and audit databases, container health checks, and Docker build verification in CI.
 - Excluded local secrets and data from the Docker build context.
 - Documented network, secret, and production readiness gates.
+
+## Unreleased — Local tool-using agent
+
+- Added a constrained Ollama tool-selection step that can choose only from the six approved analytics tools.
+- Added `POST /api/agent/ask` with deterministic SQL execution, evidence output, optional local Persian explanation, and deterministic fallback.
+- Reject unlisted model tool names; model output never supplies SQL, numeric facts, or write operations.
+- Added tests for tool selection, date-range handling, invalid tool rejection, and unsupported questions.
+
+- Added explicit no-data handling for selected periods with no source rows, preventing empty ranges from being presented as zero-valued business results.
