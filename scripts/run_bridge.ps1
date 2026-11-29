@@ -5,7 +5,7 @@ Set-Location $root
 $envFile = Join-Path $root ".env"
 if (-not (Test-Path $envFile)) {
     Copy-Item (Join-Path $root ".env.example") $envFile
-    Write-Host "Created .env from .env.example. Fill GITHUB_TOKEN and AION_BRIDGE_TOKEN, then run this script again."
+    Write-Host "Created .env from .env.example. Fill GITHUB_TOKEN and the actor-specific AION_BRIDGE_*_TOKEN values, then run this script again."
     exit 1
 }
 
