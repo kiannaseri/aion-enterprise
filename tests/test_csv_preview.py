@@ -58,7 +58,7 @@ def test_csv_preview_rejects_oversize_upload_and_empty_file():
 
 
 def test_csv_preview_enforces_row_limit():
-    rows = "2026-01-01,North,Black Tea 500g,1,1,2,0,1\n"
-    payload = (HEADER + rows * 10_001).encode()
+    rows = [f"2026-01-01,North,Product {index},1,1,2,0,1" for index in range(10_001)]
+    payload = (HEADER + chr(10).join(rows) + chr(10)).encode()
     with pytest.raises(CSVPreviewError, match="row limit"):
         parse_csv_preview(payload)
