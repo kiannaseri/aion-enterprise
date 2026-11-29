@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from app.db import connect, initialize_database
 from app.ai.provider import AIProvider, build_ai_provider
+from app.ai.agent import choose_tool, render_answer
 from app.tools.registry import list_tools, execute_tool
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -146,6 +147,49 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
             items.append({"type": "revenue_leader", "title": "منطقه پیشتاز درآمد", "detail": f"{region['region']} · {int(region['revenue']):,} ریال",
                           "evidence": {"revenue_irr": int(region["revenue"])}})
         return {"period": {"start": start, "end": end}, "insights": items, "data_mode": "synthetic"}
+
+    @app.post("/api/agent/ask")
+    def agent_ask(req: AnalystRequest):
+        """Use a local model only to select an allowlisted tool; SQL supplies every fact."""
+        with closing(connect(path, readonly=True)) as db:
+            start, end = period(db, req.start_date, req.end_date)
+            if start is None:
+                return no_data(req.question)
+            tool_name, selection_mode = choose_tool(req.question, provider)
+            if tool_name is None:
+                return {
+                    "supported": False,
+                    "question": req.question,
+                    "answer": "برای این سؤال ابزار تحلیلی پشتیبانی‌شده‌ای پیدا نشد؛ بنابراین پاسخ عددی ارائه نمی‌کنم.",
+                    "tool": None,
+                    "selection_mode": selection_mode,
+                    "period": {"start": start, "end": end},
+                    "data": None,
+                    "evidence": [],
+                    "data_mode": "synthetic",
+                }
+            result = execute_tool(tool_name, db, start, end)
+            answer = render_answer(tool_name, result["data"])
+            if answer is None:
+                return no_data(req.question, start, end)
+            explanation = None
+            try:
+                explanation = provider.explain(req.question, answer, [result["evidence"], result["data"]])
+            except Exception:
+                explanation = None
+            return {
+                "supported": True,
+                "question": req.question,
+                "tool": tool_name,
+                "selection_mode": selection_mode,
+                "answer": answer,
+                "explanation": explanation,
+                "ai_mode": provider.name,
+                "period": {"start": start, "end": end},
+                "data": result["data"],
+                "evidence": [result["evidence"]],
+                "data_mode": "synthetic",
+            }
 
     @app.post("/api/analyst")
     def analyst(req: AnalystRequest):
