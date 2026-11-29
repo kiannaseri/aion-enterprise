@@ -53,3 +53,5 @@
 - Added `POST /api/agent/ask` with deterministic SQL execution, evidence output, optional local Persian explanation, and deterministic fallback.
 - Reject unlisted model tool names; model output never supplies SQL, numeric facts, or write operations.
 - Added tests for tool selection, date-range handling, invalid tool rejection, and unsupported questions.
+
+- Added explicit no-data handling for selected periods with no source rows, preventing empty ranges from being presented as zero-valued business results.
