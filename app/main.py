@@ -153,6 +153,33 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
                 rate = round(scrap / production * 100, 2)
                 return result("scrap_rate_percent", f"نرخ ضایعات در بازه انتخابی {rate:.2f}٪ است.",
                               {"scrap_units": scrap, "production_units": production, "scrap_rate_percent": rate})
+            if any(x in q for x in ("تولید", "production")):
+                row = db.execute("SELECT SUM(production_units) value FROM daily_operations WHERE " + where, params).fetchone()
+                value = int(row["value"] or 0)
+                return result("production_units", f"مجموع تولید در بازه انتخابی {value:,} واحد است.",
+                              {"production_units": value})
+
+            if any(x in q for x in ("موجودی", "انبار", "inventory", "stock")):
+                row = db.execute("SELECT SUM(inventory_units) value FROM daily_operations WHERE operation_date = ?",
+                                 (end,)).fetchone()
+                value = int(row["value"] or 0)
+                if value == 0:
+                    return no_data(req.question, start, end)
+                return result("latest_inventory_units", f"موجودی ثبت‌شده در آخرین روز بازه {value:,} واحد است.",
+                              {"operation_date": end, "inventory_units": value})
+
+            if any(x in q for x in ("منطقه", "ناحیه", "region")) and any(
+                x in q for x in ("فروش", "درآمد", "عملکرد", "revenue", "sales")
+            ):
+                row = db.execute("""SELECT region, SUM(revenue_irr) revenue FROM daily_operations
+                    WHERE operation_date BETWEEN ? AND ? GROUP BY region ORDER BY revenue DESC LIMIT 1""",
+                    (start, end)).fetchone()
+                if not row:
+                    return no_data(req.question, start, end)
+                value = int(row["revenue"])
+                return result("top_region_by_revenue", f"منطقه {row['region']} با درآمد {value:,} ریال پیشتاز است.",
+                              {"region": row["region"], "revenue_irr": value})
+
             if any(x in q for x in ("revenue", "درآمد", "مجموع فروش", "مبلغ فروش")) or ("فروش" in q and "تعداد" not in q and "واحد" not in q):
                 row = db.execute("SELECT SUM(revenue_irr) value FROM daily_operations WHERE " + where, params).fetchone()
                 value = int(row["value"] or 0)
