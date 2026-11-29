@@ -1,5 +1,5 @@
 const fmt = value => new Intl.NumberFormat("fa-IR").format(value ?? 0);
-const selectedRange = () => ({start_date:document.querySelector("#date-start").value,end_date:document.querySelector("#date-end").value});
+const selectedRange = () => ({start_date:document.querySelector("#date-start").value || null,end_date:document.querySelector("#date-end").value || null});
 const queryString = range => {const p=new URLSearchParams();if(range.start_date)p.set("start_date",range.start_date);if(range.end_date)p.set("end_date",range.end_date);return p.toString();};
 async function getJSON(url){const r=await fetch(url);if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.detail||"درخواست ناموفق بود ("+r.status+")");}return r.json();}
 function renderKPIs(data){const items=[["درآمد فروش · ریال",fmt(data.revenue_irr)],["فروش",fmt(data.units_sold)+" واحد"],["تولید",fmt(data.production_units)+" واحد"],["نرخ ضایعات",fmt(data.scrap_rate_percent)+"٪"],["موجودی آخرین روز",fmt(data.inventory_units_latest_day)+" واحد"]];const root=document.querySelector("#kpis");root.replaceChildren();for(const [label,value] of items){const card=document.createElement("article");card.className="kpi";const a=document.createElement("span");a.textContent=label;const b=document.createElement("strong");b.textContent=value;card.append(a,b);root.append(card);}}
