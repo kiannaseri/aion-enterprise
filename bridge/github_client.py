@@ -174,7 +174,7 @@ class GitHubBridge:
         if pr_number is not None and (isinstance(pr_number, bool) or pr_number < 1):
             raise ValueError("pr_number must be a positive integer")
         reference = f"PR #{pr_number} at {head_sha.lower()}" if pr_number else f"Commit {head_sha.lower()}"
-        content = f"## Review note: {verdict}\\n\\n**Reviewed revision:** {reference}\\n\\n{findings.strip()}"
+        content = f"## Review note: {verdict}\n\n**Reviewed revision:** {reference}\n\n{findings.strip()}"
         return await self._add_comment(issue_number, actor, "REVIEW", content)
 
     async def update_status(self, issue_number: int, actor: str, status: str, note: str = "") -> dict[str, Any]:
