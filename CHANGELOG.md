@@ -4,6 +4,7 @@
 
 - Added an operator runbook for startup checks, routine health verification, SQLite online backups, restore-drill precautions, credential rotation, shutdown, and upgrade gates.
 - Added a reusable SQLite online-backup CLI with integrity verification, atomic publication, and no-overwrite protection, plus focused tests.
+- Added a guarded SQLite restore CLI that requires explicit overwrite confirmation, checks source integrity, refuses live WAL/SHM sidecars, creates a verified pre-restore snapshot, and atomically replaces the target.
 - Documented that backups require off-host storage, encryption, retention, and restore testing; no automated backup service is claimed.
 - Exposed the existing per-actor MCP request limit in the environment example and Windows Bridge setup script.
 - Linked the runbook from the README and deployment guide.
