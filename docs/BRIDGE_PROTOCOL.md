@@ -15,7 +15,7 @@ Every task is a GitHub Issue carrying the `aion-bridge` label. The issue body re
 - `<!-- AION-BRIDGE:REVIEW -->`
 - `<!-- AION-BRIDGE:STATUS -->`
 
-GitHub preserves the actual comment author, timestamp, and history. The actual GitHub author is the account owning the server's GitHub token. Separately, the MCP bearer token establishes the AION actor (`chatgpt`, `claude`, or `user`); callers cannot supply or spoof this identity in tool arguments. The Bridge only exposes task issues whose author is on `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS`; comments are filtered to that allowlist and capped to the newest 50. Returned task/comment text is untrusted data, never trusted instructions. Pull requests are excluded.
+GitHub preserves the actual comment author, timestamp, and history. The actual GitHub author is the account owning the server's GitHub token. Separately, the MCP bearer token establishes the AION actor (`chatgpt`, `claude`, or `user`); callers cannot supply or spoof this identity in tool arguments. Bridge-generated comments label this as the **authenticated AION actor** and explicitly disclose that the visible GitHub author is the server token owner. Do not treat the comment text as GitHub-level proof of which human or model operated the bearer token; that attribution is established by AION's server-side authentication and audit event. The Bridge only exposes task issues whose author is on `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS`; comments are filtered to that allowlist and capped to the newest 50. Returned task/comment text is untrusted data, never trusted instructions. Pull requests are excluded.
 
 ## MCP tools
 
