@@ -57,12 +57,17 @@ function Invoke-McpPost {
         [System.Net.Http.HttpClient]$HttpClient,
         [string]$Url,
         [string]$JsonBody,
-        [string]$BearerToken
+        [string]$BearerToken,
+        [string]$ProtocolVersion
     )
     $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $Url)
     $request.Headers.Accept.ParseAdd("application/json")
+    $request.Headers.Accept.ParseAdd("text/event-stream")
     if ($BearerToken) {
         $request.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new("Bearer", $BearerToken)
+    }
+    if ($ProtocolVersion) {
+        $request.Headers.Add("MCP-Protocol-Version", $ProtocolVersion)
     }
     $request.Content = [System.Net.Http.StringContent]::new($JsonBody, [Text.Encoding]::UTF8, "application/json")
     try {
@@ -77,7 +82,7 @@ try {
     Write-Host "AION MCP connection smoke test"
     Write-Host "Endpoint: $($uri.Scheme)://$($uri.Authority)$($uri.AbsolutePath)"
     Write-Host "1/4 Checking unauthenticated access..."
-    $unauthorized = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody '{"jsonrpc":"2.0","id":0,"method":"tools/list","params":{}}' -BearerToken $null
+    $unauthorized = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody '{"jsonrpc":"2.0","id":0,"method":"tools/list","params":{}}' -BearerToken $null -ProtocolVersion $null
     if ($unauthorized.StatusCode -ne 401) {
         throw "Expected HTTP 401 without a bearer token; received HTTP $($unauthorized.StatusCode)."
     }
@@ -94,7 +99,7 @@ try {
             clientInfo = @{ name = "aion-connection-smoke-test"; version = "1.0.0" }
         }
     } | ConvertTo-Json -Depth 8 -Compress
-    $initResponse = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody $initialize -BearerToken $token
+    $initResponse = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody $initialize -BearerToken $token -ProtocolVersion $null
     if ($initResponse.StatusCode -ne 200) {
         throw "MCP initialize failed with HTTP $($initResponse.StatusCode). Check server logs and transport compatibility."
     }
@@ -102,11 +107,12 @@ try {
     if ($initJson.error -or -not $initJson.result.protocolVersion) {
         throw "MCP initialize response was not a valid JSON-RPC initialize result."
     }
-    Write-Host "PASS: MCP initialized using protocol $($initJson.result.protocolVersion)."
+    $protocolVersion = [string]$initJson.result.protocolVersion
+    Write-Host "PASS: MCP initialized using protocol $protocolVersion."
 
     Write-Host "3/4 Sending initialized notification..."
     $notification = '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    $notifyResponse = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody $notification -BearerToken $token
+    $notifyResponse = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody $notification -BearerToken $token -ProtocolVersion $protocolVersion
     if ($notifyResponse.StatusCode -notin @(200, 202, 204)) {
         throw "MCP initialized notification failed with HTTP $($notifyResponse.StatusCode)."
     }
@@ -114,7 +120,7 @@ try {
 
     Write-Host "4/4 Reading the MCP tool catalog..."
     $toolsRequest = '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
-    $toolsResponse = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody $toolsRequest -BearerToken $token
+    $toolsResponse = Invoke-McpPost -HttpClient $client -Url $Endpoint -JsonBody $toolsRequest -BearerToken $token -ProtocolVersion $protocolVersion
     if ($toolsResponse.StatusCode -ne 200) {
         throw "MCP tools/list failed with HTTP $($toolsResponse.StatusCode)."
     }
