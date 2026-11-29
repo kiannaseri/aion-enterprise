@@ -94,7 +94,14 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
             if start is None:
                 return {"period_start": None, "period_end": None, "revenue_irr": 0, "units_sold": 0,
                         "production_units": 0, "scrap_units": 0, "scrap_rate_percent": 0,
-                        "inventory_units_latest_day": 0, "data_mode": "synthetic"}
+                        "inventory_units_latest_day": 0, "data_available": False, "data_mode": "synthetic"}
+            if db.execute(
+                "SELECT 1 FROM daily_operations WHERE operation_date BETWEEN ? AND ? LIMIT 1",
+                (start, end),
+            ).fetchone() is None:
+                return {"period_start": start, "period_end": end, "revenue_irr": 0, "units_sold": 0,
+                        "production_units": 0, "scrap_units": 0, "scrap_rate_percent": 0,
+                        "inventory_units_latest_day": 0, "data_available": False, "data_mode": "synthetic"}
             row = db.execute("""SELECT SUM(revenue_irr) revenue, SUM(units_sold) units,
                 SUM(production_units) production, SUM(scrap_units) scrap
                 FROM daily_operations WHERE operation_date BETWEEN ? AND ?""", (start, end)).fetchone()
@@ -103,7 +110,7 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
         return {"period_start": start, "period_end": end, "revenue_irr": int(row["revenue"] or 0),
                 "units_sold": int(row["units"] or 0), "production_units": production, "scrap_units": scrap,
                 "scrap_rate_percent": round(scrap / production * 100, 2) if production else 0,
-                "inventory_units_latest_day": int(inventory or 0), "data_mode": "synthetic"}
+                "inventory_units_latest_day": int(inventory or 0), "data_available": True, "data_mode": "synthetic"}
 
     @app.get("/api/trends")
     def trends(start_date: date | None = None, end_date: date | None = None):
@@ -198,6 +205,11 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
             start, end = period(db, req.start_date, req.end_date)
             if start is None:
                 return no_data(req.question)
+            if db.execute(
+                "SELECT 1 FROM daily_operations WHERE operation_date BETWEEN ? AND ? LIMIT 1",
+                (start, end),
+            ).fetchone() is None:
+                return no_data(req.question, start, end)
             where, params = "operation_date BETWEEN ? AND ?", (start, end)
             def result(metric, answer, evidence):
                 cited = [{"source": "daily_operations", "calculation": "deterministic SQL aggregation", **evidence}]
