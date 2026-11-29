@@ -184,3 +184,67 @@ def test_tool_api_rejects_reversed_date_range(tmp_path):
         "start_date":"2026-01-20","end_date":"2026-01-10"
     })
     assert response.status_code==422
+
+
+def test_agent_endpoint_uses_allowlisted_tool_with_deterministic_fallback(tmp_path):
+    client,_=client_for(tmp_path)
+    result=client.post("/api/agent/ask",json={"question":"مجموع فروش چقدر است؟"}).json()
+    assert result["supported"] is True
+    assert result["tool"]=="sales_summary"
+    assert result["selection_mode"]=="deterministic"
+    assert result["data"]["revenue_irr"]==97_020_435_000
+    assert result["evidence"][0]["source"]=="daily_operations"
+
+
+def test_agent_endpoint_uses_local_model_only_to_select_tool(tmp_path):
+    class FakeLocalProvider:
+        name="ollama-local"
+        def select_tool(self,question,tools):
+            assert question=="هر منطقه چقدر فروش داشته؟"
+            assert {item["name"] for item in tools}=={
+                "sales_summary","top_product","region_performance",
+                "scrap_by_product","inventory_snapshot","daily_trend"
+            }
+            return "region_performance"
+        def explain(self,question,deterministic_answer,evidence):
+            assert "منطقه" in deterministic_answer
+            assert evidence[0]["source"]=="daily_operations"
+            return "مقایسه مناطق بر اساس داده SQL انجام شد."
+    path=tmp_path/"agent.sqlite3"
+    initialize_database(path)
+    client=TestClient(create_app(path,ai_provider=FakeLocalProvider()))
+    result=client.post("/api/agent/ask",json={
+        "question":"هر منطقه چقدر فروش داشته؟",
+        "start_date":"2026-01-10","end_date":"2026-01-19"
+    }).json()
+    assert result["tool"]=="region_performance"
+    assert result["selection_mode"]=="ollama-tool-selection"
+    assert result["period"]=={"start":"2026-01-10","end":"2026-01-19"}
+    assert result["explanation"]=="مقایسه مناطق بر اساس داده SQL انجام شد."
+    assert result["data"][0]["region"]=="South"
+
+
+def test_agent_rejects_model_tool_name_outside_allowlist(tmp_path):
+    class MaliciousProvider:
+        name="ollama-local"
+        def select_tool(self,question,tools):
+            return "execute_sql"
+        def explain(self,*args):
+            raise AssertionError("unsupported model selection must not reach explanation")
+    path=tmp_path/"agent.sqlite3"
+    initialize_database(path)
+    client=TestClient(create_app(path,ai_provider=MaliciousProvider()))
+    result=client.post("/api/agent/ask",json={
+        "question":"مجموع فروش چقدر است؟"
+    }).json()
+    assert result["supported"] is True
+    assert result["tool"]=="sales_summary"
+    assert result["selection_mode"]=="deterministic-fallback"
+
+
+def test_agent_returns_unsupported_for_question_without_tool(tmp_path):
+    client,_=client_for(tmp_path)
+    result=client.post("/api/agent/ask",json={"question":"آب و هوای فردا چطور است؟"}).json()
+    assert result["supported"] is False
+    assert result["tool"] is None
+    assert result["evidence"]==[]
