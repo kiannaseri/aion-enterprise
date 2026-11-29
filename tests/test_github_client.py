@@ -83,3 +83,23 @@ def test_update_status_rejects_unknown_status():
     with pytest.raises(ValueError):
         run(bridge.update_status(1, "delete_everything"))
     run(bridge.close())
+
+
+def test_get_task_includes_bridge_comments_in_chronological_order():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path.endswith("/comments"):
+            return httpx.Response(200, json=[
+                {"html_url": "c1", "user": {"login": "claude"}, "created_at": "2026-01-01T00:00:00Z", "body": "<!-- AION-BRIDGE:RESULT -->\\nDone"},
+                {"html_url": "c2", "user": {"login": "other"}, "created_at": "2026-01-02T00:00:00Z", "body": "ordinary comment"},
+                {"html_url": "c3", "user": {"login": "chatgpt"}, "created_at": "2026-01-03T00:00:00Z", "body": "<!-- AION-BRIDGE:REVIEW -->\\nLooks good"},
+            ])
+        return httpx.Response(200, json={"number": 10, "title": "Task", "state": "open", "html_url": "issue", "labels": [{"name": "aion-bridge"}]})
+
+    bridge = make_bridge(handler)
+    result = run(bridge.get_task(10))
+    run(bridge.close())
+    assert [comment["url"] for comment in result["comments"]] == ["c1", "c3"]
+    assert calls == ["/repos/owner/repo/issues/10", "/repos/owner/repo/issues/10/comments"]
