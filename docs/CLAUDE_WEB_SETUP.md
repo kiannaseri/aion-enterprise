@@ -56,3 +56,14 @@ cloudflared tunnel --url http://localhost:8000
 Quick Tunnels are temporary, have no uptime guarantee, and their hostname changes on each run. Anyone who obtains the URL can reach the service, so keep the bearer token secret. This is not a production deployment. The Bridge is configured for stateless JSON responses; if the MCP handshake fails through the Quick Tunnel, do not weaken authentication—use a named tunnel or a supported HTTPS host instead.
 
 Official Cloudflare guide: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
+
+## Prepare local secrets on Windows
+
+From PowerShell in the repository folder, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\setup_bridge.ps1
+```
+
+The script asks for a fine-grained GitHub token using hidden input, generates a random Bridge bearer token locally, and writes them to the gitignored .env file. It does not send either secret anywhere. The GitHub token should be limited to this repository with Issues read/write and Metadata read. Never paste the .env contents into chat or commit them.
