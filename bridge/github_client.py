@@ -125,7 +125,6 @@ class GitHubBridge:
 
     async def get_task(self, issue_number: int) -> dict[str, Any]:
         issue = await self._get_bridge_issue(issue_number)
-        # Newest 50 only; arbitrary public comments are excluded by author allowlist.
         comments = await self._request("GET",f"{self._issues_path}/{issue_number}/comments",
             params={"per_page":50,"sort":"created","direction":"desc"})
         accepted = []
@@ -161,10 +160,12 @@ class GitHubBridge:
         if not body or len(body) > 10000:
             raise ValueError("Comment must contain 1-10000 characters")
         await self._get_bridge_issue(issue_number)
-        content = f"<!-- AION-BRIDGE:{marker} -->\n**Submitted by (self-declared):** {actor}\n\n{body}"
+        content = (f"<!-- AION-BRIDGE:{marker} -->\n"
+                   f"**Authenticated AION actor (bearer-token identity):** {actor}\n\n{body}")
         comment = await self._request("POST",f"{self._issues_path}/{issue_number}/comments",json={"body":content})
         return {"issue_number":issue_number,"comment_url":comment.get("html_url"),
-                "actor":actor,"actor_attribution":"self-declared; GitHub author is the bridge token owner"}
+                "actor":actor,
+                "actor_attribution":"authenticated_by_AION_bearer_token; GitHub author is the bridge token owner"}
 
     async def submit_result(self, issue_number: int, actor: str, summary: str,
                             files_changed: str = "None", tests_run: str = "Not run") -> dict[str, Any]:
