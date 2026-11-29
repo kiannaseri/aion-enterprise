@@ -70,6 +70,8 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
     @app.post("/api/tools/{tool_name}")
     def invoke_tool(tool_name: str, req: ToolRequest):
         """Run one approved read-only tool; arbitrary SQL is never accepted."""
+        if tool_name not in {item["name"] for item in list_tools()}:
+            raise HTTPException(status_code=404, detail="ابزار تحلیلی مجاز پیدا نشد.")
         with closing(connect(path, readonly=True)) as db:
             start, end = period(db, req.start_date, req.end_date)
             if start is None:
