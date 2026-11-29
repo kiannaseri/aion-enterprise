@@ -2,9 +2,9 @@ name: AION MVP CI
 
 on:
   pull_request:
-    branches: [main, feat/project-foundation]
+    branches: [main, feat/project-foundation, feat/aion-mvp-day1]
   push:
-    branches: [feat/aion-mvp-day1]
+    branches: [feat/aion-mvp-day1, feat/aion-analyst-day2]
 
 permissions:
   contents: read
