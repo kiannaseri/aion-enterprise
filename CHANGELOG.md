@@ -60,3 +60,9 @@
 
 - Added a read-only audit history query exposed through MCP to the owner identity only.
 - Added bounded, newest-first audit retrieval and tests for role denial and owner access.
+
+## Unreleased — CSV import preview
+
+- Added a strict UTF-8 CSV validation endpoint with a 5 MB and 10,000-row limit.
+- Validates the documented AION operations schema, dates, numeric fields, duplicate keys, and formula-like cells.
+- Returns summary totals and at most 10 preview rows; uploads are never persisted.
