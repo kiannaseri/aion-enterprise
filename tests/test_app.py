@@ -119,3 +119,68 @@ def test_ollama_adapter_rejects_non_loopback_and_proxy_urls():
         OllamaLocalProvider("https://example.com", "model")
     with pytest.raises(ValueError):
         OllamaLocalProvider("http://user:pass@localhost:11434", "model")
+
+
+def test_tool_registry_exposes_only_approved_read_only_tools(tmp_path):
+    client,_=client_for(tmp_path)
+    response=client.get("/api/tools")
+    assert response.status_code==200
+    tools=response.json()["tools"]
+    names={tool["name"] for tool in tools}
+    assert names=={
+        "sales_summary","top_product","region_performance",
+        "scrap_by_product","inventory_snapshot","daily_trend"
+    }
+    assert all(tool["read_only"] is True for tool in tools)
+    assert all(tool["source"]=="daily_operations" for tool in tools)
+
+
+def test_sales_summary_tool_returns_sql_evidence_and_expected_values(tmp_path):
+    client,_=client_for(tmp_path)
+    result=client.post("/api/tools/sales_summary",json={}).json()
+    assert result["tool"]=="sales_summary"
+    assert result["data"]["revenue_irr"]==97_020_435_000
+    assert result["data"]["units_sold"]==41_774
+    assert result["data"]["scrap_rate_percent"]==3.18
+    assert result["evidence"]["method"]=="fixed parameterized SQL aggregation"
+    assert result["evidence"]["read_only"] is True
+
+
+def test_product_region_scrap_inventory_and_trend_tools(tmp_path):
+    client,_=client_for(tmp_path)
+    top=client.post("/api/tools/top_product",json={}).json()
+    regions=client.post("/api/tools/region_performance",json={}).json()
+    scrap=client.post("/api/tools/scrap_by_product",json={}).json()
+    inventory=client.post("/api/tools/inventory_snapshot",json={}).json()
+    trend=client.post("/api/tools/daily_trend",json={}).json()
+    assert top["data"]["product"]=="Breakfast Tea 1kg"
+    assert regions["data"][0]["region"]=="South"
+    assert len(scrap["data"])==4 and all("scrap_rate_percent" in row for row in scrap["data"])
+    assert sum(row["inventory_units"] for row in inventory["data"])==14_040
+    assert len(trend["data"])==30
+
+
+def test_tool_api_obeys_inclusive_date_range(tmp_path):
+    client,_=client_for(tmp_path)
+    result=client.post("/api/tools/daily_trend",json={
+        "start_date":"2026-01-10","end_date":"2026-01-19"
+    }).json()
+    assert result["period"]=={"start":"2026-01-10","end":"2026-01-19"}
+    assert len(result["data"])==10
+
+
+def test_unknown_tool_and_arbitrary_sql_are_rejected(tmp_path):
+    client,path=client_for(tmp_path)
+    before=client.get("/api/summary").json()["revenue_irr"]
+    response=client.post("/api/tools/sales_summary;DROP%20TABLE%20daily_operations",json={})
+    assert response.status_code==404
+    after=client.get("/api/summary").json()["revenue_irr"]
+    assert before==after
+
+
+def test_tool_api_rejects_reversed_date_range(tmp_path):
+    client,_=client_for(tmp_path)
+    response=client.post("/api/tools/sales_summary",json={
+        "start_date":"2026-01-20","end_date":"2026-01-10"
+    })
+    assert response.status_code==422
