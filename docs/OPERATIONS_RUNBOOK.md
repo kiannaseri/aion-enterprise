@@ -42,7 +42,7 @@ The in-memory request limiter is per actor and per process. Its default is 120 a
 
 ## 4. Back up both SQLite databases
 
-The operations database and audit database live in the named Docker volume `aion-data`. Backups must use SQLite's online backup API; do not copy a live SQLite database file directly while the service is running.
+The operations database and audit database live in the named Docker volume `aion-data`. Use the AION backup utility, which calls SQLite's online backup API, verifies the destination with `PRAGMA integrity_check`, and refuses to overwrite an existing backup file. Do not copy a live SQLite database file directly while the service is running.
 
 Create a local backup directory and a timestamp:
 
@@ -54,18 +54,18 @@ $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 Create consistent snapshots from inside the running container:
 
 ```powershell
-docker compose exec -T aion python -c "import sqlite3; s=sqlite3.connect('file:/app/data/aion_demo.sqlite3?mode=ro', uri=True); d=sqlite3.connect('/app/data/aion_demo.backup.sqlite3'); s.backup(d); print(d.execute('PRAGMA integrity_check').fetchone()[0]); d.close(); s.close()"
-docker compose exec -T aion python -c "import sqlite3; s=sqlite3.connect('file:/app/data/aion_audit.sqlite3?mode=ro', uri=True); d=sqlite3.connect('/app/data/aion_audit.backup.sqlite3'); s.backup(d); print(d.execute('PRAGMA integrity_check').fetchone()[0]); d.close(); s.close()"
+docker compose exec -T aion python -m app.backup --source /app/data/aion_demo.sqlite3 --destination /app/data/aion_demo_$stamp.backup.sqlite3
+docker compose exec -T aion python -m app.backup --source /app/data/aion_audit.sqlite3 --destination /app/data/aion_audit_$stamp.backup.sqlite3
 ```
 
-Both commands should print `ok`. Copy the snapshots out of the volume:
+Each command prints JSON with the source, destination, byte size, and `integrity_check: ok`. Copy the snapshots out of the volume:
 
 ```powershell
-docker compose cp aion:/app/data/aion_demo.backup.sqlite3 ".\backups\aion_demo_$stamp.sqlite3"
-docker compose cp aion:/app/data/aion_audit.backup.sqlite3 ".\backups\aion_audit_$stamp.sqlite3"
+docker compose cp "aion:/app/data/aion_demo_$stamp.backup.sqlite3" ".\backups\aion_demo_$stamp.sqlite3"
+docker compose cp "aion:/app/data/aion_audit_$stamp.backup.sqlite3" ".\backups\aion_audit_$stamp.sqlite3"
 ```
 
-Verify that both local files exist and have non-zero size. Store backup copies separately from the machine running AION, encrypt them at rest, restrict access, and define a retention period before any real data is approved. The current demo does not automate off-host backups or retention.
+Verify that both local files exist and have non-zero size. Store backup copies separately from the machine running AION, encrypt them at rest, restrict access, and define a retention period before any real data is approved. The current demo does not automate off-host backups or retention. The CLI creates one snapshot per invocation; it does not schedule backups or delete old snapshots.
 
 ## 5. Restore drill (do not experiment on the only copy)
 
