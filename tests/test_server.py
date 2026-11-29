@@ -31,8 +31,10 @@ def test_installed_mcp_sdk_supports_transport_security_argument():
 def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path):
     token = "bridge-test-token-" + "x" * 40
     chatgpt_token = "chatgpt-test-token-" + "y" * 40
+    owner_token = "owner-test-token-" + "z" * 40
     monkeypatch.setenv("AION_BRIDGE_CLAUDE_TOKEN", token)
     monkeypatch.setenv("AION_BRIDGE_CHATGPT_TOKEN", chatgpt_token)
+    monkeypatch.setenv("AION_BRIDGE_USER_TOKEN", owner_token)
     monkeypatch.delenv("AION_BRIDGE_TOKEN", raising=False)
     monkeypatch.setenv("AION_BRIDGE_ALLOWED_HOSTS", "localhost")
     bridge = FakeBridge()
@@ -57,7 +59,7 @@ def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path)
         names = {tool["name"] for tool in tools.json()["result"]["tools"]}
         assert names == {"list_tasks","get_task","create_task","submit_result","submit_review","update_status",
                      "list_analytics_tools","sales_summary","top_product","region_performance",
-                     "scrap_by_product","inventory_snapshot","daily_trend"}
+                     "scrap_by_product","inventory_snapshot","daily_trend","get_audit_events"}
         submit_schema = next(tool for tool in tools.json()["result"]["tools"]
                              if tool["name"] == "submit_result")["inputSchema"]
         assert "actor" not in submit_schema.get("properties", {})
@@ -95,6 +97,22 @@ def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path)
         })
         assert allowed.status_code == 200
         assert allowed.json()["result"]["isError"] is False
+
+        denied_audit = client.post("/mcp", headers=headers, json={
+            "jsonrpc":"2.0","id":7,"method":"tools/call",
+            "params":{"name":"get_audit_events","arguments":{"limit":20}}
+        })
+        assert denied_audit.json()["result"]["isError"] is True
+
+        owner_headers = dict(headers)
+        owner_headers["Authorization"] = f"Bearer {owner_token}"
+        audit_response = client.post("/mcp", headers=owner_headers, json={
+            "jsonrpc":"2.0","id":8,"method":"tools/call",
+            "params":{"name":"get_audit_events","arguments":{"limit":20}}
+        })
+        assert audit_response.status_code == 200
+        assert audit_response.json()["result"]["isError"] is False
+        assert "sales_summary" in audit_response.text
     assert bridge.closed is True
     assert bridge.calls[0]["actor"] == "claude"
     assert bridge.calls[1]["actor"] == "chatgpt"

@@ -40,3 +40,14 @@ def test_audit_log_rejects_invalid_outcome(tmp_path):
     audit = AuditLog(tmp_path / "audit.sqlite3")
     with pytest.raises(ValueError):
         audit.record(actor="claude", action="test", outcome="maybe")
+
+
+def test_audit_log_returns_recent_events_newest_first_and_bounds_limit(tmp_path):
+    audit = AuditLog(tmp_path / "audit.sqlite3")
+    audit.record(actor="claude", action="first")
+    audit.record(actor="chatgpt", action="second")
+    audit.record(actor="user", action="third")
+    recent = audit.list_recent(2)
+    assert [event["action"] for event in recent] == ["third", "second"]
+    assert recent[0]["actor"] == "user"
+    assert audit.list_recent(500)[0]["action"] == "third"

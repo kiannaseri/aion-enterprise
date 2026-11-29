@@ -12,7 +12,7 @@ class AuditLog:
     """Persist minimal metadata; never store prompts, secrets, or result payloads."""
 
     def __init__(self, path: str | Path) -> None:
-        self.path = Path(path)
+        self.path = Path(path).resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.path) as db:
             db.execute(
@@ -62,3 +62,26 @@ class AuditLog:
                     encoded,
                 ),
             )
+
+    def list_recent(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Read recent audit metadata without allowing audit-table mutation."""
+        safe_limit = max(1, min(int(limit), 200))
+        with sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT id, occurred_at, actor, action, outcome, resource_id, details_json
+                   FROM audit_events ORDER BY id DESC LIMIT ?""",
+                (safe_limit,),
+            ).fetchall()
+        return [
+            {
+                "id": row["id"],
+                "occurred_at": row["occurred_at"],
+                "actor": row["actor"],
+                "action": row["action"],
+                "outcome": row["outcome"],
+                "resource_id": row["resource_id"],
+                "details": json.loads(row["details_json"]),
+            }
+            for row in rows
+        ]
