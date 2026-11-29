@@ -6,6 +6,9 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 import uvicorn
+from dotenv import load_dotenv
+
+load_dotenv()
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
