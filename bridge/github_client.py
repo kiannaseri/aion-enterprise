@@ -35,6 +35,14 @@ class GitHubBridge:
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         response = await self._client.request(method, path, **kwargs)
+        if response.status_code in {403, 429} and (
+            response.status_code == 429
+            or response.headers.get("X-RateLimit-Remaining") == "0"
+            or "rate limit" in response.text.lower()
+        ):
+            retry_after = response.headers.get("Retry-After") or response.headers.get("X-RateLimit-Reset")
+            suffix = f" Retry after: {retry_after}." if retry_after else " Retry later."
+            raise BridgeError("GitHub API rate limit reached." + suffix)
         if response.status_code >= 400:
             detail = response.text[:300]
             raise BridgeError(f"GitHub API returned {response.status_code}: {detail}")
