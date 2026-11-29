@@ -25,3 +25,10 @@
 - Added bearer-token authentication, DNS-rebinding protection, and a non-sensitive health endpoint.
 - Added MCP handshake, tool discovery, evidence, date-range, and read-only tests.
 - Added Windows setup/launcher scripts and connector documentation; no public deployment or live Claude connection is claimed.
+
+## Unreleased — Unified MCP
+
+- Combined the GitHub Issues collaboration mailbox and six read-only analytics tools behind one authenticated MCP endpoint.
+- Added shared Bearer authentication, transport host validation, and lifecycle cleanup.
+- Added integration coverage for the full MCP tool catalog and an end-to-end sales-summary tool call.
+- Reused the same fixed SQL analytics registry for REST and MCP; no arbitrary SQL or business writes are exposed.

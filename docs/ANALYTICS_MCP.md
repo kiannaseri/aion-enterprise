@@ -42,3 +42,7 @@ A local `127.0.0.1` endpoint cannot be reached by Claude's cloud service. A temp
 - No user identity or role-based authorization; the bearer token grants access to all six read-only tools.
 - No writes, approvals, or autonomous actions.
 - The MCP endpoint is not deployed and has not been tested with a live Claude Web connector.
+
+## Relationship to the unified Bridge
+
+This standalone analytics-only endpoint is retained for isolated deployments and testing. The recommended single-connector endpoint is the unified server started by `scripts/run_bridge.ps1`; it exposes these same analytics tools together with the GitHub collaboration mailbox on port 8000. Use the unified Bridge guide when you want Claude Web to access both capabilities through one connector.
