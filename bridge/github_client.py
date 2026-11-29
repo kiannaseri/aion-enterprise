@@ -165,10 +165,17 @@ class GitHubBridge:
                    f"**Tests actually run**\n{tests_run.strip()}\n\nDo not interpret unexecuted tests as passing.")
         return await self._add_comment(issue_number,actor,"RESULT",content)
 
-    async def submit_review(self, issue_number: int, actor: str, verdict: str, findings: str) -> dict[str, Any]:
-        if verdict not in {"looks_good","changes_requested","comment"}:
+    async def submit_review(self, issue_number: int, actor: str, verdict: str, findings: str,
+                            head_sha: str, pr_number: int | None = None) -> dict[str, Any]:
+        if verdict not in {"looks_good", "changes_requested", "comment"}:
             raise ValueError("verdict must be looks_good, changes_requested, or comment")
-        return await self._add_comment(issue_number,actor,"REVIEW",f"## Review note: {verdict}\n\n{findings.strip()}")
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", head_sha):
+            raise ValueError("head_sha must be a full 40-character commit SHA")
+        if pr_number is not None and (isinstance(pr_number, bool) or pr_number < 1):
+            raise ValueError("pr_number must be a positive integer")
+        reference = f"PR #{pr_number} at {head_sha.lower()}" if pr_number else f"Commit {head_sha.lower()}"
+        content = f"## Review note: {verdict}\\n\\n**Reviewed revision:** {reference}\\n\\n{findings.strip()}"
+        return await self._add_comment(issue_number, actor, "REVIEW", content)
 
     async def update_status(self, issue_number: int, actor: str, status: str, note: str = "") -> dict[str, Any]:
         allowed = {"queued","in_progress","blocked","in_review","completed"}
