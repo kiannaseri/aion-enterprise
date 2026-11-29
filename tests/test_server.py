@@ -15,8 +15,10 @@ class FakeBridge:
     async def update_status(self, *args): return {"issue_number": args[0]}
 
 def test_installed_mcp_sdk_supports_transport_security_argument():
-    signature = inspect.signature(FastMCP.streamable_http_app)
-    assert "transport_security" in signature.parameters
+    constructor = inspect.signature(FastMCP)
+    app_factory = inspect.signature(FastMCP.streamable_http_app)
+    assert "transport_security" in constructor.parameters
+    assert "transport_security" not in app_factory.parameters
 
 def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch):
     token = "bridge-test-token-" + "x" * 40
