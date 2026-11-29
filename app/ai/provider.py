@@ -4,7 +4,7 @@ import json
 import os
 from typing import Any, Protocol
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, ProxyHandler
 
 class AIProvider(Protocol):
     name: str
@@ -19,8 +19,10 @@ class OllamaLocalProvider:
     name = "ollama-local"
     def __init__(self, base_url: str, model: str, timeout: float = 20):
         parsed = urlparse(base_url)
-        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("AION local AI provider must use an HTTP loopback address only.")
+        if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or parsed.path not in {"", "/"}):
+            raise ValueError("AION local AI provider must use a plain HTTP loopback URL only.")
         self.base_url, self.model, self.timeout = base_url.rstrip("/"), model, timeout
     def explain(self, question: str, deterministic_answer: str, evidence: list[dict[str, Any]]) -> str | None:
         payload = {
@@ -34,7 +36,8 @@ class OllamaLocalProvider:
         }
         request = Request(self.base_url + "/api/generate", data=json.dumps(payload).encode(),
                           headers={"Content-Type": "application/json"}, method="POST")
-        with urlopen(request, timeout=self.timeout) as response:
+        opener = build_opener(ProxyHandler({}))
+        with opener.open(request, timeout=self.timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
         text = result.get("response")
         return text.strip() if isinstance(text, str) and text.strip() else None
