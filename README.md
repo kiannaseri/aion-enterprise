@@ -36,3 +36,18 @@ Every task should have one implementation owner and a separate reviewer. Changes
 
 ## License
 See [LICENSE](LICENSE).
+
+## Run locally (Windows)
+
+1. Install Python 3.11 and make sure the `py` launcher is available.
+2. Open PowerShell in the repository folder.
+3. Run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\run_aion.ps1
+```
+
+4. Open http://127.0.0.1:8000.
+
+The script creates a local virtual environment and installs the pinned project dependency ranges. It uses only fictional synthetic data. Stop the server with Ctrl+C.
