@@ -9,6 +9,7 @@ from typing import Any
 
 import uvicorn
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.routing import Mount
 
@@ -90,9 +91,18 @@ def create_app() -> Any:
     token = os.environ.get("AION_BRIDGE_TOKEN", "")
     github_token = os.environ.get("GITHUB_TOKEN", "")
     repository = os.environ.get("AION_GITHUB_REPOSITORY", "")
+    allowed_hosts = [host.strip() for host in os.environ.get("AION_BRIDGE_ALLOWED_HOSTS", "").split(",") if host.strip()]
     if not github_token or not repository:
         raise RuntimeError("Set GITHUB_TOKEN and AION_GITHUB_REPOSITORY")
+    if not allowed_hosts:
+        raise RuntimeError("Set AION_BRIDGE_ALLOWED_HOSTS to the public hostname(s), without scheme or path")
     _bridge = GitHubBridge(github_token, repository)
+
+    # The MCP SDK blocks non-local Host headers unless explicitly allowlisted.
+    transport_security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+    )
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
@@ -100,8 +110,9 @@ def create_app() -> Any:
             yield
         await _bridge.close()
 
+    mcp_app = mcp.streamable_http_app(transport_security=transport_security)
     inner = Starlette(
-        routes=[Mount("/", app=mcp.streamable_http_app())],
+        routes=[Mount("/", app=mcp_app)],
         lifespan=lifespan,
     )
     return BearerAuthASGI(inner, token)
