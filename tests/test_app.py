@@ -1,61 +1,46 @@
-from datetime import date
+from contextlib import closing
 from fastapi.testclient import TestClient
-
+from app.db import connect
 from app.main import create_app
-
-
 def client_for(tmp_path):
-    return TestClient(create_app(tmp_path / "test.sqlite3"))
-
-
-def test_health_and_synthetic_mode(tmp_path):
-    response = client_for(tmp_path).get("/api/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok", "data_mode": "synthetic"}
-
-
-def test_summary_is_calculated_and_nonzero(tmp_path):
-    response = client_for(tmp_path).get("/api/summary")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["data_mode"] == "synthetic"
-    assert body["revenue_irr"] > 0
-    assert body["production_units"] >= body["scrap_units"]
-    assert 0 <= body["scrap_rate_percent"] <= 100
-
-
-def test_trends_and_operations_are_returned(tmp_path):
-    client = client_for(tmp_path)
-    trends = client.get("/api/trends").json()
-    operations = client.get("/api/operations?limit=5").json()
-    assert len(trends) <= 30
-    assert len(trends) > 0
-    assert len(operations) == 5
-    assert all("operation_date" in row for row in operations)
-
-
-def test_analyst_answers_supported_scrap_question_with_evidence(tmp_path):
-    response = client_for(tmp_path).post("/api/analyst", json={"question": "نرخ ضایعات چقدر است؟"})
-    body = response.json()
-    assert response.status_code == 200
-    assert body["supported"] is True
-    assert body["metric"] == "scrap_rate_percent"
-    assert body["evidence"][0]["production_units"] > 0
-
-
-def test_analyst_refuses_unsupported_question(tmp_path):
-    response = client_for(tmp_path).post("/api/analyst", json={"question": "آب و هوای فردا چطور است؟"})
-    body = response.json()
-    assert body["supported"] is False
-    assert body["evidence"] == []
-
-
-def test_analyst_rejects_empty_question(tmp_path):
-    response = client_for(tmp_path).post("/api/analyst", json={"question": ""})
-    assert response.status_code == 422
-
-
-def test_dashboard_is_served(tmp_path):
-    response = client_for(tmp_path).get("/")
-    assert response.status_code == 200
-    assert "AION Enterprise" in response.text
+    path=tmp_path/"test.sqlite3"
+    return TestClient(create_app(path)),path
+def ask(client,q):
+    r=client.post("/api/analyst",json={"question":q});assert r.status_code==200;return r.json()
+def test_health(tmp_path):
+    c,_=client_for(tmp_path);assert c.get("/api/health").json()=={"status":"ok","data_mode":"synthetic"}
+def test_exact_kpis(tmp_path):
+    c,_=client_for(tmp_path);b=c.get("/api/summary").json()
+    assert (b["period_start"],b["period_end"])==("2026-01-01","2026-01-30")
+    assert b["revenue_irr"]==97_020_435_000 and b["units_sold"]==41_774
+    assert b["production_units"]==50_246 and b["scrap_units"]==1_597 and b["scrap_rate_percent"]==3.18
+def test_trends_and_limit_clamp(tmp_path):
+    c,_=client_for(tmp_path);assert len(c.get("/api/trends").json())==30
+    assert len(c.get("/api/operations?limit=5").json())==5
+    assert len(c.get("/api/operations?limit=10000").json())==100
+    assert len(c.get("/api/operations?limit=-5").json())==1
+def test_top_product_routing_and_exact_value(tmp_path):
+    c,_=client_for(tmp_path);b=ask(c,"محصول پرفروش کدام است؟")
+    assert b["metric"]=="top_product_by_units"
+    assert b["evidence"][0]["product"]=="Breakfast Tea 1kg" and b["evidence"][0]["units_sold"]==12_678
+def test_revenue_and_scrap_exact_values(tmp_path):
+    c,_=client_for(tmp_path);rev=ask(c,"مجموع فروش چقدر است؟");scrap=ask(c,"نرخ ضایعات چقدر است؟")
+    assert rev["evidence"][0]["revenue_irr"]==97_020_435_000
+    assert scrap["evidence"][0]["scrap_units"]==1_597 and scrap["evidence"][0]["production_units"]==50_246
+def test_unsupported_response_consistent(tmp_path):
+    c,_=client_for(tmp_path);b=ask(c,"آب و هوای فردا چطور است؟")
+    assert not b["supported"] and b["question"]=="آب و هوای فردا چطور است؟"
+    assert b["data_mode"]=="synthetic" and b["period"]["start"]=="2026-01-01" and b["evidence"]==[]
+def test_readonly_and_seed_count(tmp_path):
+    c,path=client_for(tmp_path)
+    with closing(connect(path,readonly=True)) as db: before=db.execute("SELECT COUNT(*) FROM daily_operations").fetchone()[0]
+    c.get("/api/summary");ask(c,"مجموع فروش چقدر است؟")
+    with closing(connect(path,readonly=True)) as db: after=db.execute("SELECT COUNT(*) FROM daily_operations").fetchone()[0]
+    assert before==after==1080
+    try:
+        with closing(connect(path,readonly=True)) as db: db.execute("DELETE FROM daily_operations")
+    except Exception: pass
+    else: raise AssertionError("readonly connection accepted DELETE")
+def test_validation_and_dashboard(tmp_path):
+    c,_=client_for(tmp_path);assert c.post("/api/analyst",json={"question":""}).status_code==422
+    assert "AION Enterprise" in c.get("/").text
