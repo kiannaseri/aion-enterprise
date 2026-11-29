@@ -116,3 +116,16 @@ def test_create_app_rejects_short_token(monkeypatch):
         assert "at least 32 characters" in str(exc)
     else:
         raise AssertionError("short token was accepted")
+
+
+def test_missing_explicit_database_path_is_not_seeded(monkeypatch, tmp_path):
+    token = "owner-test-token-" + "x" * 40
+    monkeypatch.setenv("AION_BRIDGE_USER_TOKEN", token)
+    missing = tmp_path / "does-not-exist.sqlite3"
+    try:
+        create_app(bridge=FakeBridge(), db_path=missing)
+    except FileNotFoundError as exc:
+        assert "refusing to seed synthetic data" in str(exc)
+    else:
+        raise AssertionError("missing configured database path was silently seeded")
+    assert not missing.exists()
