@@ -91,3 +91,8 @@ The unified MCP endpoint is still a development build. Keep synthetic data only 
 
 
 The owner-only `get_audit_events` tool reads the newest audit events from the separate audit database. It exposes actor, action, outcome, timestamp, resource identifier, and bounded non-sensitive metadata only. It does not expose prompts, full task descriptions, result text, tokens, or database contents.
+
+
+## Request rate limiting
+
+The unified MCP endpoint applies an in-memory fixed-window limit of 120 authenticated HTTP requests per minute per actor by default. Configure AION_MCP_RATE_LIMIT_PER_MINUTE to a positive integer to change the limit. The unauthenticated /health route is exempt; rejected requests receive HTTP 429 and a Retry-After header. This is a single-process safety guard, not a distributed limiter. Before running multiple workers or replicas, replace it with a shared rate-limit store at the edge or in a dedicated service.
