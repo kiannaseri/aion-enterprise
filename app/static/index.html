@@ -17,9 +17,11 @@
       <div><p class="eyebrow">OPERATIONAL OVERVIEW / 30 DAYS</p><h1>نمای کلی عملیات</h1><p class="muted">تصویر یکپارچه از فروش، تولید، ضایعات و موجودی</p></div>
       <span class="demo-pill">SYNTHETIC DATA</span>
     </section>
+    <section class="panel filters"><div><strong>بازه گزارش</strong><p class="muted">تاریخ شروع و پایان را انتخاب کنید.</p></div><div class="filter-controls"><label>از <input type="date" id="date-start"></label><label>تا <input type="date" id="date-end"></label><button id="apply-range" type="button">اعمال بازه</button></div></section>
     <section id="kpis" class="kpi-grid" aria-live="polite">
       <article class="kpi"><span>درآمد فروش · ریال</span><strong>در حال بارگذاری…</strong></article>
     </section>
+    <section class="panel"><div class="panel-heading"><div><p class="eyebrow">AUTOMATED INSIGHTS</p><h2>بینش‌های عملیاتی</h2></div><span class="status-chip">SQL GENERATED</span></div><div id="insights" class="insights-grid"><p class="muted">در حال تحلیل داده‌ها…</p></div></section>
     <section class="panel trend-panel">
       <div class="panel-heading"><div><p class="eyebrow">PERFORMANCE</p><h2>روند فروش روزانه</h2></div><span class="muted">۳۰ روز اخیر</span></div>
       <div id="trend" class="trend" aria-label="نمودار روند فروش"></div>
@@ -28,7 +30,15 @@
       <div class="panel-heading"><div><p class="eyebrow">EVIDENCE-FIRST ANALYST</p><h2>تحلیل‌گر AION</h2></div><span class="status-chip">READ ONLY</span></div>
       <p class="muted">سؤال مدیریتی خود را بپرسید. محاسبات با SQL انجام می‌شوند و پاسخ همراه شواهد است.</p>
       <form id="analyst-form"><input id="question" maxlength="500" placeholder="مثلاً نرخ ضایعات چقدر است؟" required><button type="submit">تحلیل کن</button></form>
-      <div class="suggestions"><button type="button" data-question="نرخ ضایعات چقدر است؟">نرخ ضایعات</button><button type="button" data-question="مجموع فروش چقدر است؟">مجموع فروش</button><button type="button" data-question="محصول پرفروش کدام است؟">محصول پرفروش</button></div>
+      <div class="suggestions">
+        <button type="button" data-question="نرخ ضایعات چقدر است؟">نرخ ضایعات</button>
+        <button type="button" data-question="مجموع فروش چقدر است؟">مجموع فروش</button>
+        <button type="button" data-question="محصول پرفروش کدام است؟">محصول پرفروش</button>
+        <button type="button" data-question="مجموع تولید چقدر است؟">مجموع تولید</button>
+        <button type="button" data-question="موجودی انبار چقدر است؟">موجودی انبار</button>
+        <button type="button" data-question="تعداد فروش چقدر است؟">تعداد فروش</button>
+        <button type="button" data-question="کدام منطقه بیشترین فروش را دارد؟">منطقه برتر</button>
+      </div>
       <div id="answer" class="answer" aria-live="polite">برای شروع یکی از سؤال‌های پیشنهادی را انتخاب کنید.</div>
     </section>
     <section class="panel">
