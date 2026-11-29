@@ -124,4 +124,4 @@ def test_review_requires_and_records_exact_commit_sha():
     result=run(bridge.submit_review(15,"claude","looks_good","Reviewed","a"*40,pr_number=7))
     run(bridge.close())
     assert result["comment_url"]=="review-comment"
-    assert calls==["GET","GET","POST"]
+    assert calls==["GET","POST"]
