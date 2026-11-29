@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.db import connect, initialize_database
 from app.main import create_app
+from app.ai.provider import OllamaLocalProvider
 
 def client_for(tmp_path):
     path=tmp_path/"test.sqlite3"
@@ -111,3 +112,10 @@ def test_analyst_supports_production_inventory_and_region(tmp_path):
     assert inventory["evidence"][0]["inventory_units"]==14_040
     assert region["metric"]=="top_region_by_revenue"
     assert region["evidence"][0]["region"]=="South"
+
+def test_ollama_adapter_rejects_non_loopback_and_proxy_urls():
+    import pytest
+    with pytest.raises(ValueError):
+        OllamaLocalProvider("https://example.com", "model")
+    with pytest.raises(ValueError):
+        OllamaLocalProvider("http://user:pass@localhost:11434", "model")
