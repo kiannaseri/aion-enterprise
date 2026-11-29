@@ -40,7 +40,7 @@ See the official [Claude remote MCP connector guide](https://support.claude.com/
 Cloudflare Quick Tunnels can expose a local service through a temporary HTTPS URL without a Cloudflare account or custom domain. This is suitable only for a short connector test.
 
 1. Install the Cloudflare `cloudflared` CLI for Windows.
-2. Start the Bridge locally with the Windows launcher.
+2. Run `scripts/setup_bridge.ps1` once to create the gitignored `.env`, then start the Bridge with `scripts/run_bridge.ps1`.
 3. In a second PowerShell window, run:
 
 ```powershell
