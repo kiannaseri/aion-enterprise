@@ -10,12 +10,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from app.db import connect, initialize_database
 from app.ai.provider import AIProvider, build_ai_provider
+from app.tools.registry import list_tools, execute_tool
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "aion_demo.sqlite3"
 
 class AnalystRequest(BaseModel):
     question: str = Field(min_length=2, max_length=500)
+    start_date: date | None = None
+    end_date: date | None = None
+
+class ToolRequest(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
 
@@ -56,6 +61,24 @@ def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None 
     @app.get("/api/health")
     def health():
         return {"status": "ok", "data_mode": "synthetic"}
+
+    @app.get("/api/tools")
+    def available_tools():
+        """Discover the fixed allowlist available to AION agents."""
+        return {"tools": list_tools(), "data_mode": "synthetic"}
+
+    @app.post("/api/tools/{tool_name}")
+    def invoke_tool(tool_name: str, req: ToolRequest):
+        """Run one approved read-only tool; arbitrary SQL is never accepted."""
+        with closing(connect(path, readonly=True)) as db:
+            start, end = period(db, req.start_date, req.end_date)
+            if start is None:
+                return {"tool": tool_name, "supported": False, "data": None,
+                        "evidence": [], "data_mode": "synthetic"}
+            try:
+                return execute_tool(tool_name, db, start, end)
+            except KeyError:
+                raise HTTPException(status_code=404, detail="ابزار تحلیلی مجاز پیدا نشد.")
 
     @app.get("/api/ai/status")
     def ai_status():
