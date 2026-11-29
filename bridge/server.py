@@ -227,6 +227,8 @@ class BearerAuthASGI:
         if any(actor not in {"claude", "chatgpt", "user"} or len(token) < 32
                for actor, token in tokens.items()):
             raise ValueError("Actor tokens must use claude/chatgpt/user and be at least 32 characters")
+        if len(set(tokens.values())) != len(tokens):
+            raise ValueError("Each actor must have a distinct bearer token")
         self.app = app
         self.tokens = {actor: token.encode("utf-8") for actor, token in tokens.items()}
 
