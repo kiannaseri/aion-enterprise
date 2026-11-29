@@ -12,7 +12,7 @@ class AuditLog:
     """Persist minimal metadata; never store prompts, secrets, or result payloads."""
 
     def __init__(self, path: str | Path) -> None:
-        self.path = Path(path)
+        self.path = Path(path).resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.path) as db:
             db.execute(
