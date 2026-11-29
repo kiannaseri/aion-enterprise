@@ -15,7 +15,7 @@ Every task is a GitHub Issue carrying the `aion-bridge` label. The issue body re
 - `<!-- AION-BRIDGE:REVIEW -->`
 - `<!-- AION-BRIDGE:STATUS -->`
 
-GitHub preserves the actual comment author, timestamp, and history. The actual author is the account owning the Bridge GitHub token; each tool also records a self-declared `actor` field (`chatgpt`, `claude`, or `user`) for audit metadata. This field is not cryptographic proof of caller identity. The Bridge only exposes task issues whose author is on `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS`; comments are filtered to that allowlist and capped to the newest 50. Returned task/comment text is untrusted data, never trusted instructions. Pull requests are excluded.
+GitHub preserves the actual comment author, timestamp, and history. The actual GitHub author is the account owning the server's GitHub token. Separately, the MCP bearer token establishes the AION actor (`chatgpt`, `claude`, or `user`); callers cannot supply or spoof this identity in tool arguments. The Bridge only exposes task issues whose author is on `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS`; comments are filtered to that allowlist and capped to the newest 50. Returned task/comment text is untrusted data, never trusted instructions. Pull requests are excluded.
 
 ## MCP tools
 
@@ -24,21 +24,24 @@ GitHub preserves the actual comment author, timestamp, and history. The actual a
 | `list_tasks` | List labelled tasks | Read-only |
 | `get_task` | Read one labelled task and its Bridge result/review/status comments | Read-only |
 | `create_task` | Create a task issue | Creates an issue |
-| `submit_result` | Post implementation report with self-declared actor | Creates a comment |
+| `submit_result` | Post implementation report under the authenticated actor | Creates a comment |
 | `submit_review` | Post a review note (`looks_good`, `changes_requested`, `comment`) | Creates a comment only; does not approve a PR |
-| `update_status` | Record a status update with self-declared actor | Creates a comment only; does not close an issue |
+| `update_status` | Record a status update under the authenticated actor | Creates a comment only; does not close an issue |
 
-There is deliberately no tool for deleting issues, editing source files, merging pull requests, changing repository settings, or accessing other repositories.
+There is deliberately no tool for deleting issues, editing source files, merging pull requests, changing repository settings, or accessing other repositories. `create_task` is restricted to the ChatGPT and owner tokens; Claude can read assigned tasks and submit results, reviews, and status updates.
 
 ## Security boundaries
 
-- Claude's connector authenticates to this server with a fixed `Authorization: Bearer` request header.
+- Claude's connector authenticates with `AION_BRIDGE_CLAUDE_TOKEN`; ChatGPT and the owner have separate `AION_BRIDGE_CHATGPT_TOKEN` and `AION_BRIDGE_USER_TOKEN` secrets.
+- The server maps each bearer token to its actor identity. Legacy `AION_BRIDGE_TOKEN` is accepted only as the owner identity for backward compatibility.
 - The server separately uses a fine-grained GitHub token with access to this repository's Issues only (read/write) and Metadata (read).
 - The bridge validates the `aion-bridge` label, task marker, and issue-author allowlist before exposing an issue.
 - Returned issue/comment bodies are capped and explicitly marked as untrusted text.
 - The Bridge reads only the newest 50 comments and filters them to configured trusted GitHub usernames.
 - Inputs have length and enum validation; errors never include authorization headers.
 - Tokens are environment secrets, never repository files or issue content.
+- MCP tool calls are recorded in a separate SQLite audit database with UTC timestamp, authenticated actor, action, outcome, and minimal metadata. Prompts, summaries, credentials, and full result payloads are not stored.
+- The audit log is append-only through the application interface, but is not tamper-proof against a host administrator; production deployment needs protected retention and backups.
 - Do not submit real company data, personal data, passwords, API keys, or confidential material.
 - The server is read/write only for GitHub Issues and comments; code changes remain normal branch/PR work.
 
@@ -54,19 +57,19 @@ The bridge transports messages; it does not wake Claude, run Claude in the backg
 
 ## Current phase limitation
 
-Phase 1 provides the server, GitHub mailbox adapter, MCP tools, input validation, and tests. It is not deployed to a public HTTPS endpoint yet. Claude Web cannot connect until a later deployment phase supplies an HTTPS URL on port 443 and the two server secrets. No model API key is required.
+Phase 1 provides the unified collaboration and analytics MCP server, per-agent bearer identity, basic tool permissions, an audit log, input validation, and tests. It is not deployed to a public HTTPS endpoint yet. Claude Web cannot connect until a later deployment phase supplies an HTTPS URL on port 443 and the Claude bearer token plus server-side GitHub credentials. No model API key is required.
 
 
 ## Local Windows smoke test
 
-For local development, copy the example environment file and fill the GitHub token, Bridge token, and trusted author username. Then run:
+For local development, run `scripts/setup_bridge.ps1` once. It creates a gitignored `.env`, stores the fine-grained GitHub token, and generates separate Claude, ChatGPT, and owner bearer tokens. Then run:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\run_bridge.ps1
 ```
 
-The script creates the Python environment and starts the MCP server on localhost. This is only for local testing with an MCP inspector. Claude Web's remote connector cannot reach localhost; a public HTTPS deployment on port 443 is required before connecting Claude Web.
+The launcher creates the Python environment and starts the unified MCP server on localhost. This is only for local testing with an MCP inspector. Claude Web's remote connector cannot reach localhost; a public HTTPS deployment on port 443 is required before connecting Claude Web.
 
 
 ## Analytics tools
@@ -83,4 +86,4 @@ The same authenticated MCP endpoint also exposes the read-only analytics catalog
 
 These tools use fixed parameterized SQL against the configured SQLite database, open it read-only, and return source/method evidence with every result. They accept optional inclusive `start_date` and `end_date` ISO dates. They do not execute SQL supplied by a model and cannot write business records.
 
-The unified MCP endpoint is still a development build. Keep synthetic data only until authentication roles, audit logging, data minimization, and deployment controls are reviewed.
+The unified MCP endpoint is still a development build. Keep synthetic data only until per-tool role permissions, audit retention, data minimization, rate limits, and deployment controls are independently reviewed.
