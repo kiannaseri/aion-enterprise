@@ -19,7 +19,7 @@ Anthropic's current Help Center says custom remote MCP connectors are available 
 
 1. Open Claude Web and go to **Customize → Connectors** (the exact menu wording may vary).
 2. Choose **Add custom connector**.
-3. Enter a name such as **AION Bridge**.
+3. Enter a name such as **AION Enterprise**. The connector exposes both the GitHub task mailbox and the read-only analytics tools.
 4. Enter the deployed MCP URL, including its `/mcp` path.
 5. Under **Request headers**, add:
    - Header name: `Authorization`
