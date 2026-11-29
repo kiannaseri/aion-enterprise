@@ -66,3 +66,10 @@
 - Added a strict UTF-8 CSV validation endpoint with a 5 MB and 10,000-row limit.
 - Validates the documented AION operations schema, dates, numeric fields, duplicate keys, and formula-like cells.
 - Returns summary totals and at most 10 preview rows; uploads are never persisted.
+
+
+## Unreleased — MCP request guard
+
+- Added per-actor in-memory request limiting to the unified MCP bearer-auth layer.
+- Return HTTP 429 with Retry-After when the configured minute window is exceeded; keep the lightweight health endpoint exempt.
+- Documented the single-process limitation and configuration.
