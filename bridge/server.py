@@ -12,8 +12,8 @@ from starlette.applications import Starlette
 from starlette.routing import Mount
 from bridge.github_client import GitHubBridge
 
-def _build_mcp_server(bridge: GitHubBridge) -> FastMCP:
-    server = FastMCP("AION Bridge", stateless_http=True, json_response=True)
+def _build_mcp_server(bridge: GitHubBridge, transport_security: TransportSecuritySettings) -> FastMCP:
+    server = FastMCP("AION Bridge", stateless_http=True, json_response=True, transport_security=transport_security)
 
     @server.tool()
     async def list_tasks(state: str = "open", limit: int = 20) -> list[dict[str, Any]]:
@@ -97,8 +97,8 @@ def create_app(bridge: GitHubBridge | None = None) -> Any:
         enable_dns_rebinding_protection=True,
         allowed_hosts=allowed_hosts,
     )
-    server = _build_mcp_server(bridge)
-    mcp_app = server.streamable_http_app(transport_security=transport_security)
+    server = _build_mcp_server(bridge, transport_security)
+    mcp_app = server.streamable_http_app()
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
