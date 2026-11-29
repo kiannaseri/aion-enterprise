@@ -1,6 +1,6 @@
 # AION ChatGPT ↔ Claude Connectivity Matrix
 
-**Status:** verified compatibility assessment, 2026-11-29  
+**Status:** compatibility assessment, 2026-11-29  
 **Scope:** AION Bridge on `kiannaseri/aion-enterprise`  
 **Cost target:** no paid model API and no paid hosting assumed
 
@@ -54,12 +54,11 @@ A Cloudflare Quick Tunnel can provide a temporary `trycloudflare.com` HTTPS URL 
 - the URL changes when the tunnel is restarted;
 - the tunnel stops when its process stops;
 - there is no uptime guarantee;
-- the service is publicly reachable by anyone who knows the URL, so keep strong bearer authentication enabled;
-- Quick Tunnels do not support Server-Sent Events (SSE). AION must be verified using its stateless JSON response mode; if the MCP handshake fails, do not disable authentication or weaken transport checks.
+- the service is publicly reachable by anyone who knows the URL, so keep strong bearer authentication enabled.
 
-Cloudflare reference: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
+Cloudflare reference: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
 
-The current Compose file binds AION to `127.0.0.1:8000`. Keep that binding. Put the tunnel/reverse proxy in front; do not expose port 8000 directly to the internet.
+The current Compose file binds AION to `127.0.0.1:8000`. Keep that binding. Put the tunnel/reverse proxy in front; do not expose port 8000 directly to the internet. Before connecting Claude, verify that the MCP Streamable HTTP handshake and tool calls work through the selected tunnel; if they fail, do not disable authentication or weaken transport checks.
 
 ## Acceptance checklist before calling the connection live
 
