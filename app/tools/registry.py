@@ -78,6 +78,24 @@ def execute_tool(
     if name not in _TOOL_NAMES:
         raise KeyError(name)
 
+    row_count = db.execute(
+        "SELECT COUNT(*) FROM daily_operations WHERE operation_date BETWEEN ? AND ?",
+        (start_date, end_date),
+    ).fetchone()[0]
+    if row_count == 0:
+        return {
+            "tool": name,
+            "period": {"start": start_date, "end": end_date},
+            "data": None,
+            "evidence": {
+                "source": "daily_operations",
+                "method": "fixed parameterized SQL aggregation",
+                "read_only": True,
+                "rows_found": 0,
+            },
+            "data_mode": "synthetic",
+        }
+
     params = (start_date, end_date)
     if name == "sales_summary":
         row = db.execute(
