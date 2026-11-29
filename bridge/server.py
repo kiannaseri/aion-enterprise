@@ -301,8 +301,11 @@ def create_app(
             raise RuntimeError("Set AION_BRIDGE_ALLOWED_COMMENT_AUTHORS to trusted GitHub usernames")
         bridge = GitHubBridge(github_token, repository, allowed_comment_authors=authors)
 
+    configured_db_path = db_path is not None or bool(os.environ.get("AION_DATABASE_PATH"))
     path = Path(db_path or os.environ.get("AION_DATABASE_PATH", str(DEFAULT_DB)))
     if not path.exists():
+        if configured_db_path:
+            raise FileNotFoundError("Configured AION database path does not exist; refusing to seed synthetic data there.")
         initialize_database(path)
 
     allowed_hosts = [
