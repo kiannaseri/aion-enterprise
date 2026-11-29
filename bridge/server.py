@@ -92,6 +92,8 @@ def create_app() -> Any:
     github_token = os.environ.get("GITHUB_TOKEN", "")
     repository = os.environ.get("AION_GITHUB_REPOSITORY", "")
     allowed_hosts = [host.strip() for host in os.environ.get("AION_BRIDGE_ALLOWED_HOSTS", "").split(",") if host.strip()]
+    if len(token) < 32:
+        raise RuntimeError("Set AION_BRIDGE_TOKEN to a random secret of at least 32 characters")
     if not github_token or not repository:
         raise RuntimeError("Set GITHUB_TOKEN and AION_GITHUB_REPOSITORY")
     if not allowed_hosts:
