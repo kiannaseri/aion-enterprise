@@ -21,6 +21,8 @@ finally {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
 }
 
+if ([string]::IsNullOrWhiteSpace($githubToken)) { throw "GitHub token cannot be empty." }
+
 $author = Read-Host "GitHub username that owns this token [kiannaseri]"
 if ([string]::IsNullOrWhiteSpace($author)) { $author = "kiannaseri" }
 
