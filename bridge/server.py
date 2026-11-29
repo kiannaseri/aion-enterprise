@@ -107,6 +107,8 @@ def create_app(bridge: GitHubBridge | None = None) -> Any:
         await bridge.close()
 
     inner = Starlette(routes=[Mount("/", app=mcp_app)], lifespan=lifespan)
+    inner.state.mcp_server = server
+    inner.state.bridge = bridge
     return BearerAuthASGI(inner, token)
 
 def main() -> None:
