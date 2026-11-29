@@ -1,14 +1,11 @@
 name: AION MVP CI
-
 on:
   pull_request:
-    branches: [main, feat/project-foundation]
+    branches: [main, feat/project-foundation, feat/aion-mvp-day1]
   push:
-    branches: [feat/aion-mvp-day1]
-
+    branches: [feat/aion-mvp-day1, fix/aion-pr3-review]
 permissions:
   contents: read
-
 jobs:
   test:
     runs-on: ubuntu-latest
