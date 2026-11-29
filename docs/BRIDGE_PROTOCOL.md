@@ -67,3 +67,20 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```
 
 The script creates the Python environment and starts the MCP server on localhost. This is only for local testing with an MCP inspector. Claude Web's remote connector cannot reach localhost; a public HTTPS deployment on port 443 is required before connecting Claude Web.
+
+
+## Analytics tools
+
+The same authenticated MCP endpoint also exposes the read-only analytics catalog from `app/tools/registry.py`:
+
+- `list_analytics_tools`
+- `sales_summary`
+- `top_product`
+- `region_performance`
+- `scrap_by_product`
+- `inventory_snapshot`
+- `daily_trend`
+
+These tools use fixed parameterized SQL against the configured SQLite database, open it read-only, and return source/method evidence with every result. They accept optional inclusive `start_date` and `end_date` ISO dates. They do not execute SQL supplied by a model and cannot write business records.
+
+The unified MCP endpoint is still a development build. Keep synthetic data only until authentication roles, audit logging, data minimization, and deployment controls are reviewed.
