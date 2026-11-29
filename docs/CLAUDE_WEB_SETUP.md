@@ -34,3 +34,25 @@ Claude's remote connector reaches the server from Anthropic's cloud infrastructu
 Never paste the GitHub token into Claude chat. The GitHub token stays on the server; Claude receives only the dedicated Bridge bearer credential through connector settings. Anthropic documents fixed request headers for API keys or bearer tokens; this server uses that option rather than OAuth.
 
 See the official [Claude remote MCP connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) for current UI and network requirements.
+
+## Temporary zero-cost smoke test (not production)
+
+Cloudflare Quick Tunnels can expose a local service through a temporary HTTPS URL without a Cloudflare account or custom domain. This is suitable only for a short connector test.
+
+1. Install the Cloudflare `cloudflared` CLI for Windows.
+2. Start the Bridge locally with the Windows launcher.
+3. In a second PowerShell window, run:
+
+```powershell
+cloudflared tunnel --url http://localhost:8000
+```
+
+4. Copy the generated `https://<random>.trycloudflare.com` hostname. Keep this window open.
+5. In the repository's untracked `.env`, set `AION_BRIDGE_ALLOWED_HOSTS` to that exact hostname (without scheme or path).
+6. Restart the Bridge. Leave the Quick Tunnel process running.
+7. Add the connector URL as `https://<random>.trycloudflare.com/mcp` and configure the Authorization bearer request header as above.
+8. When the test is over, stop both processes and rotate the temporary Bridge token if it was shared beyond the intended connector.
+
+Quick Tunnels are temporary, have no uptime guarantee, and their hostname changes on each run. Anyone who obtains the URL can reach the service, so keep the bearer token secret. This is not a production deployment. The Bridge is configured for stateless JSON responses; if the MCP handshake fails through the Quick Tunnel, do not weaken authentication—use a named tunnel or a supported HTTPS host instead.
+
+Official Cloudflare guide: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
