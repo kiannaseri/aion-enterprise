@@ -15,6 +15,31 @@ Anthropic's current Help Center says custom remote MCP connectors are available 
 - `AION_BRIDGE_ALLOWED_COMMENT_AUTHORS` contains the GitHub username that owns the server's fine-grained token. Untrusted public issue/comment authors are ignored.
 - The GitHub token must be fine-grained and restricted to `kiannaseri/aion-enterprise`, with Metadata read and Issues read/write. Do not use a classic all-repositories token.
 
+## Run the read-only connection test
+
+The repository includes `scripts/test_bridge_connection.ps1`. It performs only:
+- unauthenticated request rejection (expects HTTP 401);
+- authenticated MCP initialize;
+- initialized notification;
+- MCP `tools/list` and required collaboration-tool discovery.
+
+It does **not** create tasks, post comments, or modify GitHub. It reads the Claude bearer token from the gitignored `.env` file and never prints it.
+
+After AION is running, open a second PowerShell window in the repository folder:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\test_bridge_connection.ps1
+```
+
+For a public HTTPS endpoint, pass its URL explicitly:
+
+```powershell
+.\scripts\test_bridge_connection.ps1 -Endpoint "https://<hostname>/mcp"
+```
+
+The exact hostname must also be present in `AION_BRIDGE_ALLOWED_HOSTS`, and the Bridge must have been restarted after that setting changed. The script refuses non-local HTTP URLs and refuses hostnames outside the allowlist. A passing result verifies transport/authentication/tool discovery only; it does not prove Claude's account connector has been configured.
+
 ## Add the connector
 
 1. Open Claude Web and go to **Customize → Connectors** (the exact menu wording may vary).
@@ -50,12 +75,12 @@ cloudflared tunnel --url http://localhost:8000
 4. Copy the generated `https://<random>.trycloudflare.com` hostname. Keep this window open.
 5. In the repository's untracked `.env`, set `AION_BRIDGE_ALLOWED_HOSTS` to that exact hostname (without scheme or path).
 6. Restart the Bridge. Leave the Quick Tunnel process running.
-7. Add the connector URL as `https://<random>.trycloudflare.com/mcp` and configure the Authorization bearer request header as above.
+7. Run the public endpoint smoke test as shown above, then add the connector URL as `https://<random>.trycloudflare.com/mcp` and configure the Authorization bearer request header as above.
 8. When the test is over, stop both processes and rotate the temporary Bridge token if it was shared beyond the intended connector.
 
 Quick Tunnels are temporary, have no uptime guarantee, and their hostname changes on each run. Anyone who obtains the URL can reach the service, so keep the bearer token secret. This is not a production deployment. The Bridge is configured for stateless JSON responses; if the MCP handshake fails through the Quick Tunnel, do not weaken authentication—use a named tunnel or a supported HTTPS host instead.
 
-Official Cloudflare guide: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
+Official Cloudflare guide: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
 
 ## Prepare local secrets on Windows
 
@@ -66,4 +91,4 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\setup_bridge.ps1
 ```
 
-The script asks for a fine-grained GitHub token using hidden input, generates a random Bridge bearer token locally, and writes them to the gitignored .env file. It does not send either secret anywhere. The GitHub token should be limited to this repository with Issues read/write and Metadata read. Never paste the .env contents into chat or commit them.
+The script asks for a fine-grained GitHub token using hidden input, generates separate Bridge bearer tokens locally, and writes them to the gitignored .env file. It does not send either secret anywhere. The GitHub token should be limited to this repository with Issues read/write and Metadata read. Never paste the .env contents into chat or commit them.
