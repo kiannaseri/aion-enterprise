@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from app.db import connect, initialize_database
+from app.ai.provider import AIProvider, build_ai_provider
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "aion_demo.sqlite3"
@@ -37,13 +38,15 @@ def no_data(question: str, start=None, end=None):
             "answer": "برای این بازه داده کافی وجود ندارد؛ نمی‌توانم با اطمینان پاسخ بدهم.",
             "period": {"start": start, "end": end}, "evidence": [], "data_mode": "synthetic"}
 
-def create_app(db_path: str | Path = DEFAULT_DB):
+def create_app(db_path: str | Path = DEFAULT_DB, ai_provider: AIProvider | None = None):
     path = Path(db_path)
     @asynccontextmanager
     async def lifespan(application):
         initialize_database(path)
         yield
-    app = FastAPI(title="AION Enterprise", description="Evidence-first synthetic data demo", version="0.3.0", lifespan=lifespan)
+    provider = ai_provider or build_ai_provider()
+    app = FastAPI(title="AION Enterprise", description="Evidence-first synthetic data demo", version="0.4.0", lifespan=lifespan)
+    app.state.ai_provider = provider
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
     @app.get("/", include_in_schema=False)
@@ -53,6 +56,10 @@ def create_app(db_path: str | Path = DEFAULT_DB):
     @app.get("/api/health")
     def health():
         return {"status": "ok", "data_mode": "synthetic"}
+
+    @app.get("/api/ai/status")
+    def ai_status():
+        return {"provider": provider.name, "mode": "local-only" if provider.name == "ollama-local" else "disabled", "numeric_source": "deterministic SQL", "external_api": False}
 
     @app.get("/api/summary")
     def summary(start_date: date | None = None, end_date: date | None = None):
@@ -124,10 +131,15 @@ def create_app(db_path: str | Path = DEFAULT_DB):
                 return no_data(req.question)
             where, params = "operation_date BETWEEN ? AND ?", (start, end)
             def result(metric, answer, evidence):
-                return {"supported": True, "question": req.question, "answer": answer, "metric": metric,
-                        "period": {"start": start, "end": end},
-                        "evidence": [{"source": "daily_operations", "calculation": "deterministic SQL aggregation", **evidence}],
-                        "data_mode": "synthetic"}
+                cited = [{"source": "daily_operations", "calculation": "deterministic SQL aggregation", **evidence}]
+                explanation = None
+                try:
+                    explanation = provider.explain(req.question, answer, cited)
+                except Exception:
+                    explanation = None
+                return {"supported": True, "question": req.question, "answer": answer,
+                        "explanation": explanation, "ai_mode": provider.name, "metric": metric,
+                        "period": {"start": start, "end": end}, "evidence": cited, "data_mode": "synthetic"}
             if any(x in q for x in ("محصول پرفروش", "پرفروش ترین محصول", "top product", "best product")):
                 row = db.execute("SELECT product, SUM(units_sold) units FROM daily_operations WHERE " + where +
                                  " GROUP BY product ORDER BY units DESC LIMIT 1", params).fetchone()
@@ -151,7 +163,8 @@ def create_app(db_path: str | Path = DEFAULT_DB):
                 return result("units_sold", f"تعداد فروش {value:,} واحد است.", {"units_sold": value})
             return {"supported": False, "question": req.question,
                     "answer": "برای این سؤال داده یا محاسبه پشتیبانی‌شده‌ای تعریف نشده است؛ بنابراین پاسخ عددی ارائه نمی‌کنم.",
-                    "period": {"start": start, "end": end}, "evidence": [], "data_mode": "synthetic"}
+                    "explanation": None, "ai_mode": provider.name, "period": {"start": start, "end": end},
+                    "evidence": [], "data_mode": "synthetic"}
     return app
 
 app = create_app()
