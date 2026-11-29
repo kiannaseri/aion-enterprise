@@ -27,6 +27,23 @@ from bridge.github_client import GitHubBridge
 
 CURRENT_ACTOR: ContextVar[str] = ContextVar("aion_current_actor", default="unknown")
 
+ALL_ACTORS = {"claude", "chatgpt", "user"}
+TOOL_ACCESS = {
+    # Claude can work on assigned tasks and submit reviews/results, but only
+    # ChatGPT or the human owner can create new work items.
+    "create_task": {"chatgpt", "user"},
+}
+
+
+def _authorize_tool(tool_name: str, audit: AuditLog) -> str:
+    actor = CURRENT_ACTOR.get()
+    allowed = TOOL_ACCESS.get(tool_name, ALL_ACTORS)
+    if actor not in allowed:
+        audit.record(actor=actor, action=tool_name, outcome="failure",
+                     details={"reason": "forbidden"})
+        raise PermissionError(f"Actor '{actor}' is not allowed to use '{tool_name}'.")
+    return actor
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = ROOT / "data" / "aion_demo.sqlite3"
 
@@ -88,9 +105,10 @@ def _build_mcp_server(
         title: str, description: str, assigned_to: str = "claude", priority: str = "normal"
     ) -> dict[str, Any]:
         """Create a queued GitHub task issue. Does not change source code."""
+        actor = _authorize_tool("create_task", audit)
         try:
             result = await bridge.create_task(title, description, assigned_to, priority)
-            audit.record(actor=CURRENT_ACTOR.get(), action="create_task",
+            audit.record(actor=actor, action="create_task",
                          resource_id=result.get("number") if isinstance(result, dict) else None,
                          details={"assigned_to": assigned_to, "priority": priority})
             return result
