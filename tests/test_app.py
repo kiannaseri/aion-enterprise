@@ -76,3 +76,26 @@ def test_dashboard_and_validation(tmp_path):
     client,_=client_for(tmp_path)
     assert "AION Enterprise" in client.get("/").text
     assert client.post("/api/analyst",json={"question":""}).status_code==422
+
+def test_ai_provider_disabled_by_default(tmp_path):
+    client,_=client_for(tmp_path)
+    assert client.get("/api/ai/status").json()=={
+        "provider":"disabled","mode":"disabled","numeric_source":"deterministic SQL","external_api":False}
+    result=ask(client,"مجموع فروش چقدر است؟")
+    assert result["ai_mode"]=="disabled" and result["explanation"] is None
+
+def test_injected_ai_provider_only_explains_sql_evidence(tmp_path):
+    class FakeProvider:
+        name="test-provider"
+        def explain(self,question,deterministic_answer,evidence):
+            assert question=="مجموع فروش چقدر است؟"
+            assert "ریال" in deterministic_answer
+            assert evidence[0]["source"]=="daily_operations"
+            return "توضیح آزمایشی مبتنی بر شواهد"
+    path=tmp_path/"provider.sqlite3"
+    initialize_database(path)
+    client=TestClient(create_app(path,ai_provider=FakeProvider()))
+    result=ask(client,"مجموع فروش چقدر است؟")
+    assert result["ai_mode"]=="test-provider"
+    assert result["explanation"]=="توضیح آزمایشی مبتنی بر شواهد"
+    assert result["evidence"][0]["revenue_irr"]>0
