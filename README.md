@@ -23,6 +23,7 @@ AION is an early-stage project exploring how organizations can turn operational 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Architecture decisions](docs/DECISIONS.md)
 - [Synthetic data dictionary](docs/DATA_DICTIONARY.md)
+- [AI provider configuration](docs/AI_PROVIDER.md)
 - [MVP implementation notes](docs/MVP_DAY1.md)
 - [Changelog](CHANGELOG.md)
 - [AI collaboration and review protocol](docs/AI_REVIEW_PROTOCOL.md)
