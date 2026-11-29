@@ -1,17 +1,22 @@
 from __future__ import annotations
 import inspect
+import sqlite3
 from starlette.testclient import TestClient
 from mcp.server.fastmcp import FastMCP
 from bridge.server import create_app
 from app.db import initialize_database
 
 class FakeBridge:
-    def __init__(self): self.closed = False
+    def __init__(self):
+        self.closed = False
+        self.calls = []
     async def close(self): self.closed = True
     async def list_tasks(self, state="open", limit=20): return []
     async def get_task(self, issue_number): return {"number": issue_number, "comments": []}
     async def create_task(self, *args): return {"number": 1}
-    async def submit_result(self, *args): return {"issue_number": args[0]}
+    async def submit_result(self, issue_number, actor, summary, files_changed="None", tests_run="Not run"):
+        self.calls.append({"issue_number": issue_number, "actor": actor, "summary": summary})
+        return {"issue_number": issue_number, "actor": actor}
     async def submit_review(self, *args): return {"issue_number": args[0]}
     async def update_status(self, *args): return {"issue_number": args[0]}
 
@@ -23,12 +28,14 @@ def test_installed_mcp_sdk_supports_transport_security_argument():
 
 def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path):
     token = "bridge-test-token-" + "x" * 40
-    monkeypatch.setenv("AION_BRIDGE_TOKEN", token)
+    monkeypatch.setenv("AION_BRIDGE_CLAUDE_TOKEN", token)
+    monkeypatch.delenv("AION_BRIDGE_TOKEN", raising=False)
     monkeypatch.setenv("AION_BRIDGE_ALLOWED_HOSTS", "localhost")
     bridge = FakeBridge()
     db_path = tmp_path / "unified.sqlite3"
     initialize_database(db_path)
-    app = create_app(bridge=bridge, db_path=db_path)
+    audit_path = tmp_path / "audit.sqlite3"
+    app = create_app(bridge=bridge, db_path=db_path, audit_db_path=audit_path)
     with TestClient(app, base_url="http://localhost") as client:
         assert client.get("/health").status_code == 200
         assert client.get("/mcp").status_code == 401
@@ -47,6 +54,9 @@ def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path)
         assert names == {"list_tasks","get_task","create_task","submit_result","submit_review","update_status",
                      "list_analytics_tools","sales_summary","top_product","region_performance",
                      "scrap_by_product","inventory_snapshot","daily_trend"}
+        submit_schema = next(tool for tool in tools.json()["result"]["tools"]
+                             if tool["name"] == "submit_result")["inputSchema"]
+        assert "actor" not in submit_schema.get("properties", {})
 
         sales = client.post("/mcp", headers=headers, json={
             "jsonrpc":"2.0","id":3,"method":"tools/call",
@@ -54,9 +64,24 @@ def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path)
         })
         assert sales.status_code == 200, sales.text
         assert "97020435000" in sales.text
+        result = client.post("/mcp", headers=headers, json={
+            "jsonrpc":"2.0","id":4,"method":"tools/call",
+            "params":{"name":"submit_result","arguments":{
+                "issue_number":42,"summary":"Claude test result","files_changed":"none","tests_run":"39 passed"
+            }}
+        })
+        assert result.status_code == 200, result.text
     assert bridge.closed is True
+    assert bridge.calls[0]["actor"] == "claude"
+    with sqlite3.connect(audit_path) as db:
+        events = db.execute("SELECT actor, action, outcome FROM audit_events ORDER BY id").fetchall()
+    assert ("claude", "sales_summary", "success") in events
+    assert ("claude", "submit_result", "success") in events
 
 def test_create_app_rejects_short_token(monkeypatch):
+    monkeypatch.delenv("AION_BRIDGE_CLAUDE_TOKEN", raising=False)
+    monkeypatch.delenv("AION_BRIDGE_CHATGPT_TOKEN", raising=False)
+    monkeypatch.delenv("AION_BRIDGE_USER_TOKEN", raising=False)
     monkeypatch.setenv("AION_BRIDGE_TOKEN", "short")
     try:
         create_app(bridge=FakeBridge())
