@@ -26,6 +26,8 @@ def test_missing_or_wrong_token_is_rejected():
     app = BearerAuthASGI(downstream, "x" * 40)
     messages = run_asgi(app, [])
     assert messages[0]["status"] == 401
+    wrong = run_asgi(app, [(b"authorization", b"Bearer " + b"y" * 40)])
+    assert wrong[0]["status"] == 401
 
 
 def test_correct_token_reaches_downstream():
