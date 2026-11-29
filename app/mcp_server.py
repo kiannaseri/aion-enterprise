@@ -158,8 +158,11 @@ def create_app(
 
 
 def main() -> None:
+    configured_db_path = bool(os.environ.get("AION_DATABASE_PATH"))
     path = Path(os.environ.get("AION_DATABASE_PATH", str(DEFAULT_DB)))
     if not path.exists():
+        if configured_db_path:
+            raise FileNotFoundError("Configured AION database path does not exist; refusing to seed synthetic data there.")
         initialize_database(path)
     app = create_app(
         path,
