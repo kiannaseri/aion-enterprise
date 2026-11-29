@@ -69,16 +69,28 @@ Verify that both local files exist and have non-zero size. Store backup copies s
 
 ## 5. Restore drill (do not experiment on the only copy)
 
-A restore replaces the current database state. First stop the service and preserve a separate copy of the current volume. Test the restore procedure on a disposable clone or staging instance before relying on it.
+A restore replaces the current database state. Test on a disposable clone or staging instance first. The restore CLI requires explicit confirmation, validates the source, refuses to proceed while destination WAL/SHM sidecars exist, creates a verified pre-restore safety snapshot, and then atomically replaces the destination database.
 
-1. Stop AION: `docker compose down`.
-2. Copy the selected backup files into the stopped instance's mounted data volume.
-3. Use Python's `sqlite3.Connection.backup()` API to restore each database into its configured destination path; do not overwrite a database while the service is running.
-4. Run `PRAGMA integrity_check` on both restored databases and require `ok`.
-5. Start AION and verify health, MCP authentication, a read-only analytics call, and owner-only audit access.
-6. Keep the pre-restore copy until the restored instance has passed verification.
+1. Stop the service without deleting its volume: `docker compose stop aion`.
+2. Copy the selected backup files into the existing stopped container's mounted volume. Replace the example filenames with the exact backups you intend to restore:
 
-The default paths are `/app/data/aion_demo.sqlite3` and `/app/data/aion_audit.sqlite3`. If `AION_DATABASE_PATH` or `AION_AUDIT_DATABASE_PATH` is customized, restore to those exact paths. Never restore a synthetic demo database over a future approved production database.
+```powershell
+docker compose cp ".\\backups\\aion_demo_YYYYMMDD-HHMMSS.sqlite3" aion:/app/data/aion_demo.restore.sqlite3
+docker compose cp ".\\backups\\aion_audit_YYYYMMDD-HHMMSS.sqlite3" aion:/app/data/aion_audit.restore.sqlite3
+```
+
+3. Run the restore utility in one-off containers. It creates a separate `.pre-restore-*.sqlite3` safety snapshot for each current database before replacement:
+
+```powershell
+docker compose run --rm --no-deps --entrypoint python aion -m app.restore --source /app/data/aion_demo.restore.sqlite3 --destination /app/data/aion_demo.sqlite3 --confirm-overwrite
+docker compose run --rm --no-deps --entrypoint python aion -m app.restore --source /app/data/aion_audit.restore.sqlite3 --destination /app/data/aion_audit.sqlite3 --confirm-overwrite
+```
+
+4. If both commands report `integrity_check: ok`, start the service: `docker compose start aion`.
+5. Verify health, MCP authentication, a read-only analytics call, and owner-only audit access.
+6. Keep both the selected source backups and the generated pre-restore safety snapshots until the restored instance has passed verification.
+
+If either restore command fails, leave the main service stopped and investigate; do not start AION against a partially restored pair of databases. The default destinations are `/app/data/aion_demo.sqlite3` and `/app/data/aion_audit.sqlite3`. If `AION_DATABASE_PATH` or `AION_AUDIT_DATABASE_PATH` is customized, restore to those exact paths. Never restore a synthetic demo database over a future approved production database.
 
 ## 6. Credential rotation and suspected exposure
 
