@@ -1,9 +1,13 @@
 """Unified AION MCP server: GitHub task mailbox plus read-only analytics."""
 from __future__ import annotations
 
+import asyncio
 import hmac
+import math
 import json
 import os
+import time
+from collections import deque
 from contextvars import ContextVar
 from contextlib import asynccontextmanager, closing
 from datetime import date, timedelta
@@ -231,7 +235,7 @@ def _build_mcp_server(
 class BearerAuthASGI:
     """Map dedicated bearer secrets to trusted actor identities."""
 
-    def __init__(self, app: Any, tokens: dict[str, str]) -> None:
+    def __init__(self, app: Any, tokens: dict[str, str], requests_per_minute: int = 120) -> None:
         if not tokens:
             raise ValueError("At least one actor token is required")
         if any(actor not in {"claude", "chatgpt", "user"} or len(token) < 32
@@ -239,8 +243,14 @@ class BearerAuthASGI:
             raise ValueError("Actor tokens must use claude/chatgpt/user and be at least 32 characters")
         if len(set(tokens.values())) != len(tokens):
             raise ValueError("Each actor must have a distinct bearer token")
+        if requests_per_minute < 1:
+            raise ValueError("MCP rate limit must be at least one request per minute")
         self.app = app
         self.tokens = {actor: token.encode("utf-8") for actor, token in tokens.items()}
+        self.requests_per_minute = requests_per_minute
+        self.window_seconds = 60.0
+        self._request_times: dict[str, deque[float]] = {}
+        self._rate_lock = asyncio.Lock()
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -271,6 +281,26 @@ class BearerAuthASGI:
             })
             await send({"type": "http.response.body", "body": body})
             return
+        now = time.monotonic()
+        async with self._rate_lock:
+            requests = self._request_times.setdefault(authenticated_actor, deque())
+            cutoff = now - self.window_seconds
+            while requests and requests[0] <= cutoff:
+                requests.popleft()
+            if len(requests) >= self.requests_per_minute:
+                retry_after = max(1, math.ceil(self.window_seconds - (now - requests[0])))
+                body = json.dumps({"error": "rate_limited"}).encode("utf-8")
+                await send({
+                    "type": "http.response.start", "status": 429,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode()),
+                        (b"retry-after", str(retry_after).encode()),
+                    ],
+                })
+                await send({"type": "http.response.body", "body": body})
+                return
+            requests.append(now)
         context_token = CURRENT_ACTOR.set(authenticated_actor)
         try:
             await self.app(scope, receive, send)
@@ -345,7 +375,8 @@ def create_app(
     inner.state.bridge = bridge
     inner.state.analytics_db_path = path
     inner.state.audit_db_path = audit_path
-    return BearerAuthASGI(inner, tokens)
+    rate_limit = int(os.environ.get("AION_MCP_RATE_LIMIT_PER_MINUTE", "120"))
+    return BearerAuthASGI(inner, tokens, requests_per_minute=rate_limit)
 
 
 def main() -> None:
