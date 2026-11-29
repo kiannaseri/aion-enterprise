@@ -3,7 +3,7 @@ import inspect
 import sqlite3
 from starlette.testclient import TestClient
 from mcp.server.fastmcp import FastMCP
-from bridge.server import create_app
+from bridge.server import create_app, CURRENT_ACTOR
 from app.db import initialize_database
 
 class FakeBridge:
@@ -13,7 +13,9 @@ class FakeBridge:
     async def close(self): self.closed = True
     async def list_tasks(self, state="open", limit=20): return []
     async def get_task(self, issue_number): return {"number": issue_number, "comments": []}
-    async def create_task(self, *args): return {"number": 1}
+    async def create_task(self, title, description, assigned_to="claude", priority="normal"):
+        self.calls.append({"actor": CURRENT_ACTOR.get(), "action": "create_task"})
+        return {"number": 1}
     async def submit_result(self, issue_number, actor, summary, files_changed="None", tests_run="Not run"):
         self.calls.append({"issue_number": issue_number, "actor": actor, "summary": summary})
         return {"issue_number": issue_number, "actor": actor}
@@ -28,7 +30,9 @@ def test_installed_mcp_sdk_supports_transport_security_argument():
 
 def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path):
     token = "bridge-test-token-" + "x" * 40
+    chatgpt_token = "chatgpt-test-token-" + "y" * 40
     monkeypatch.setenv("AION_BRIDGE_CLAUDE_TOKEN", token)
+    monkeypatch.setenv("AION_BRIDGE_CHATGPT_TOKEN", chatgpt_token)
     monkeypatch.delenv("AION_BRIDGE_TOKEN", raising=False)
     monkeypatch.setenv("AION_BRIDGE_ALLOWED_HOSTS", "localhost")
     bridge = FakeBridge()
@@ -71,12 +75,35 @@ def test_create_app_lifespan_auth_and_real_mcp_initialize(monkeypatch, tmp_path)
             }}
         })
         assert result.status_code == 200, result.text
+
+        denied = client.post("/mcp", headers=headers, json={
+            "jsonrpc":"2.0","id":5,"method":"tools/call",
+            "params":{"name":"create_task","arguments":{
+                "title":"Forbidden","description":"Claude cannot create tasks directly"
+            }}
+        })
+        assert denied.status_code == 200
+        assert denied.json()["result"]["isError"] is True
+
+        chatgpt_headers = dict(headers)
+        chatgpt_headers["Authorization"] = f"Bearer {chatgpt_token}"
+        allowed = client.post("/mcp", headers=chatgpt_headers, json={
+            "jsonrpc":"2.0","id":6,"method":"tools/call",
+            "params":{"name":"create_task","arguments":{
+                "title":"Allowed","description":"Created by ChatGPT"
+            }}
+        })
+        assert allowed.status_code == 200
+        assert allowed.json()["result"]["isError"] is False
     assert bridge.closed is True
     assert bridge.calls[0]["actor"] == "claude"
+    assert bridge.calls[1]["actor"] == "chatgpt"
     with sqlite3.connect(audit_path) as db:
         events = db.execute("SELECT actor, action, outcome FROM audit_events ORDER BY id").fetchall()
     assert ("claude", "sales_summary", "success") in events
     assert ("claude", "submit_result", "success") in events
+    assert ("claude", "create_task", "failure") in events
+    assert ("chatgpt", "create_task", "success") in events
 
 def test_create_app_rejects_short_token(monkeypatch):
     monkeypatch.delenv("AION_BRIDGE_CLAUDE_TOKEN", raising=False)
