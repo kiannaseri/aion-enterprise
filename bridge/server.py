@@ -41,9 +41,10 @@ def _build_mcp_server(bridge: GitHubBridge, transport_security: TransportSecurit
         return await bridge.submit_result(issue_number, actor, summary, files_changed, tests_run)
 
     @server.tool()
-    async def submit_review(issue_number: int, actor: str, verdict: str, findings: str) -> dict[str, Any]:
-        """Post a review note; this is not a GitHub PR approval."""
-        return await bridge.submit_review(issue_number, actor, verdict, findings)
+    async def submit_review(issue_number: int, actor: str, verdict: str, findings: str,
+                            head_sha: str, pr_number: int | None = None) -> dict[str, Any]:
+        """Post a review note pinned to a full commit SHA; this is not a GitHub PR approval."""
+        return await bridge.submit_review(issue_number, actor, verdict, findings, head_sha, pr_number)
 
     @server.tool()
     async def update_status(issue_number: int, actor: str, status: str, note: str = "") -> dict[str, Any]:
