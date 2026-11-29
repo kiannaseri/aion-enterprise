@@ -10,3 +10,18 @@
 - Enforced read-only SQLite connections for reporting endpoints and closed connections explicitly.
 - Replaced unsafe HTML interpolation for data values with DOM text rendering.
 - Added deterministic expected-value, date-filter, and read-only tests.
+
+
+## Unreleased — Read-only tool registry
+
+- Added a discoverable allowlist of six fixed SQL analytics tools for sales, products, regions, scrap, inventory, and daily trends.
+- Added API discovery and invocation endpoints with inclusive date-range validation.
+- Added tests for tool outputs, evidence metadata, unknown tool rejection, and read-only behavior.
+- Documented security boundaries and the remaining RBAC/authentication requirements.
+
+## Unreleased — Analytics MCP
+
+- Exposed the six approved read-only analytics tools through an authenticated Streamable HTTP MCP server.
+- Added bearer-token authentication, DNS-rebinding protection, and a non-sensitive health endpoint.
+- Added MCP handshake, tool discovery, evidence, date-range, and read-only tests.
+- Added Windows setup/launcher scripts and connector documentation; no public deployment or live Claude connection is claimed.
