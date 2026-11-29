@@ -22,7 +22,7 @@ GitHub preserves author, timestamp, and the complete history. Pull requests are 
 | Tool | Purpose | Effect |
 |---|---|---|
 | `list_tasks` | List labelled tasks | Read-only |
-| `get_task` | Read one labelled task | Read-only |
+| `get_task` | Read one labelled task and its Bridge result/review/status comments | Read-only |
 | `create_task` | Create a task issue | Creates an issue |
 | `submit_result` | Post implementation report | Creates a comment |
 | `submit_review` | Post a structured review | Creates a comment only; does not approve a PR |
