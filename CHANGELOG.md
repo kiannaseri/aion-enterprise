@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Operations and recovery
+
+- Added an operator runbook for startup checks, routine health verification, SQLite online backups, restore-drill precautions, credential rotation, shutdown, and upgrade gates.
+- Documented that backups require off-host storage, encryption, retention, and restore testing; no automated backup service is claimed.
+- Exposed the existing per-actor MCP request limit in the environment example and Windows Bridge setup script.
+- Linked the runbook from the README and deployment guide.
+
 ## Unreleased
 
 - Added shared date-range filtering for KPI summary, daily trends, recent operations, insights, and analyst requests.
@@ -10,7 +17,6 @@
 - Enforced read-only SQLite connections for reporting endpoints and closed connections explicitly.
 - Replaced unsafe HTML interpolation for data values with DOM text rendering.
 - Added deterministic expected-value, date-filter, and read-only tests.
-
 
 ## Unreleased — Read-only tool registry
 
@@ -66,7 +72,6 @@
 - Added a strict UTF-8 CSV validation endpoint with a 5 MB and 10,000-row limit.
 - Validates the documented AION operations schema, dates, numeric fields, duplicate keys, and formula-like cells.
 - Returns summary totals and at most 10 preview rows; uploads are never persisted.
-
 
 ## Unreleased — MCP request guard
 
