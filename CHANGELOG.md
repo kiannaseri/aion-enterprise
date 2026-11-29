@@ -55,3 +55,8 @@
 - Added tests for tool selection, date-range handling, invalid tool rejection, and unsupported questions.
 
 - Added explicit no-data handling for selected periods with no source rows, preventing empty ranges from being presented as zero-valued business results.
+
+## Unreleased — Audit review
+
+- Added a read-only audit history query exposed through MCP to the owner identity only.
+- Added bounded, newest-first audit retrieval and tests for role denial and owner access.
