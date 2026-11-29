@@ -42,3 +42,25 @@ Thumbs.db
 .tmp/
 temp/
 tmp/
+
+# SQLite sidecars and database journals
+*-wal
+*-shm
+*.journal
+
+# Operational exports, backups, and dumps
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.sql
+*.bak
+*.dump
+
+# Additional local credentials and package-manager secrets
+.envrc
+*.p12
+*.pfx
+.npmrc
+.pypirc
+.aws/
