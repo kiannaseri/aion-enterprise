@@ -38,6 +38,7 @@ To remove the persistent data volume as well, use `docker compose down -v`; this
 - Host port 8000 is bound to `127.0.0.1`, not all network interfaces.
 - Do not expose port 8000 directly to the public internet. Use a properly configured HTTPS reverse proxy or tunnel and allow only the exact public hostname in `AION_BRIDGE_ALLOWED_HOSTS`.
 - Use separate Claude, ChatGPT, and owner tokens. Rotate them if exposure is suspected.
+- The MCP server limits authenticated requests to 120 per minute per actor by default. Set AION_MCP_RATE_LIMIT_PER_MINUTE to a positive integer to change this single-process guard; use a shared edge limiter before scaling to multiple workers or replicas.
 - The GitHub fine-grained token remains server-side and should have access only to this repository's Issues and Metadata.
 
 ## Production gate

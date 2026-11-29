@@ -147,3 +147,38 @@ def test_missing_explicit_database_path_is_not_seeded(monkeypatch, tmp_path):
     else:
         raise AssertionError("missing configured database path was silently seeded")
     assert not missing.exists()
+
+
+def test_bearer_auth_rate_limits_each_actor_and_exempts_health(monkeypatch, tmp_path):
+    token = "owner-rate-limit-token-" + "x" * 40
+    monkeypatch.setenv("AION_BRIDGE_USER_TOKEN", token)
+    monkeypatch.delenv("AION_BRIDGE_CLAUDE_TOKEN", raising=False)
+    monkeypatch.delenv("AION_BRIDGE_CHATGPT_TOKEN", raising=False)
+    monkeypatch.delenv("AION_BRIDGE_TOKEN", raising=False)
+    monkeypatch.setenv("AION_BRIDGE_ALLOWED_HOSTS", "localhost")
+    monkeypatch.setenv("AION_MCP_RATE_LIMIT_PER_MINUTE", "1")
+    bridge = FakeBridge()
+    db_path = tmp_path / "rate-limit.sqlite3"
+    initialize_database(db_path)
+    app = create_app(bridge=bridge, db_path=db_path, audit_db_path=tmp_path / "audit.sqlite3")
+    headers = {"Authorization": f"Bearer {token}"}
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get("/health").status_code == 200
+        first = client.get("/not-a-route", headers=headers)
+        second = client.get("/not-a-route", headers=headers)
+        assert first.status_code == 404
+        assert second.status_code == 429
+        assert second.json() == {"error": "rate_limited"}
+        assert int(second.headers["retry-after"]) >= 1
+
+
+def test_bearer_auth_rejects_invalid_rate_limit_configuration():
+    from bridge.server import BearerAuthASGI
+    async def app(scope, receive, send):
+        return None
+    try:
+        BearerAuthASGI(app, {"user": "u" * 40}, requests_per_minute=0)
+    except ValueError as exc:
+        assert "at least one request per minute" in str(exc)
+    else:
+        raise AssertionError("zero rate limit was accepted")
