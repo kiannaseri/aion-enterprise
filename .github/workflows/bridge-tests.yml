@@ -2,7 +2,7 @@ name: AION Bridge tests
 
 on:
   pull_request:
-    branches: [main, feat/project-foundation]
+    branches: [main, feat/project-foundation, feat/aion-bridge-mcp]
     paths:
       - "bridge/**"
       - "tests/**"
@@ -10,7 +10,7 @@ on:
       - "pyproject.toml"
       - ".github/workflows/bridge-tests.yml"
   push:
-    branches: [feat/aion-bridge-mcp]
+    branches: [feat/aion-bridge-mcp, fix/aion-bridge-security]
     paths:
       - "bridge/**"
       - "tests/**"
