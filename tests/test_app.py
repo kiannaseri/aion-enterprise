@@ -1,9 +1,10 @@
 from contextlib import closing
 from fastapi.testclient import TestClient
-from app.db import connect
+from app.db import connect, initialize_database
 from app.main import create_app
 def client_for(tmp_path):
     path=tmp_path/"test.sqlite3"
+    initialize_database(path)  # TestClient is intentionally used without its context manager here.
     return TestClient(create_app(path)),path
 def ask(client,q):
     r=client.post("/api/analyst",json={"question":q});assert r.status_code==200;return r.json()
