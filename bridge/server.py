@@ -284,7 +284,7 @@ def create_app(
     if not tokens and legacy_token:
         tokens = {"user": legacy_token}
     if not tokens or any(len(value) < 32 for value in tokens.values()):
-        raise RuntimeError("Set at least one AION_BRIDGE_CLAUDE_TOKEN, AION_BRIDGE_CHATGPT_TOKEN, or AION_BRIDGE_USER_TOKEN (32+ characters)")
+        raise RuntimeError("Set at least one actor-specific Bridge token; each token must be at least 32 characters.")
     if bridge is None:
         github_token = os.environ.get("GITHUB_TOKEN", "")
         repository = os.environ.get("AION_GITHUB_REPOSITORY", "")
