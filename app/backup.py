@@ -8,6 +8,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +35,8 @@ def backup_database(source: str | Path, destination: str | Path) -> dict[str, An
 
     try:
         source_uri = source_path.as_uri() + "?mode=ro"
-        with sqlite3.connect(source_uri, uri=True) as source_db:
-            with sqlite3.connect(temporary_path) as backup_db:
+        with closing(sqlite3.connect(source_uri, uri=True)) as source_db:
+            with closing(sqlite3.connect(temporary_path)) as backup_db:
                 source_db.backup(backup_db)
                 integrity = backup_db.execute("PRAGMA integrity_check").fetchone()[0]
                 if integrity != "ok":
