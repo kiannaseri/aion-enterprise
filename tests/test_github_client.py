@@ -125,3 +125,14 @@ def test_review_requires_and_records_exact_commit_sha():
     run(bridge.close())
     assert result["comment_url"]=="review-comment"
     assert calls==["GET","POST"]
+
+def test_rate_limit_error_is_clear_and_never_contains_token():
+    bridge = GitHubBridge("secret-token-never-echo", "owner/repo",
+        allowed_comment_authors={"owner"},
+        transport=httpx.MockTransport(lambda request: httpx.Response(
+            429, json={"message":"API rate limit exceeded"}, headers={"Retry-After":"60"})))
+    with pytest.raises(BridgeError, match="rate limit") as error:
+        run(bridge.list_tasks())
+    run(bridge.close())
+    assert "60" in str(error.value)
+    assert "secret-token-never-echo" not in str(error.value)
