@@ -267,11 +267,11 @@ def test_csv_preview_endpoint_validates_but_never_persists(tmp_path):
     client,path=client_for(tmp_path)
     with closing(connect(path,readonly=True)) as db:
         before=db.execute("SELECT COUNT(*) FROM daily_operations").fetchone()[0]
-    csv_body=(
-        "operation_date,region,product,units_sold,revenue_irr,production_units,scrap_units,inventory_units\\n"
-        "2026-01-01,North,Black Tea 500g,10,1000,12,1,20\\n"
-    )
-    response=client.post("/api/import/preview",content=csv_body,headers={"Content-Type":"text/csv"})
+    csv_body=chr(10).join([
+        "operation_date,region,product,units_sold,revenue_irr,production_units,scrap_units,inventory_units",
+        "2026-01-01,North,Black Tea 500g,10,1000,12,1,20",
+    ])+chr(10)
+    response=client.post("/api/import/preview",content=csv_body.encode("utf-8"),headers={"Content-Type":"text/csv"})
     assert response.status_code==200
     assert response.json()["persisted"] is False
     assert response.json()["row_count"]==1
