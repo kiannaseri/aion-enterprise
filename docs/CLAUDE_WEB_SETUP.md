@@ -2,23 +2,28 @@
 
 This guide applies after AION Bridge is deployed to a public HTTPS endpoint. Do not add a connector before deployment and security review.
 
+## Plan availability
+
+Anthropic's current individual-plan documentation describes custom remote MCP connectors for Pro and Max. Confirm the current availability for your Claude account before planning deployment; this bridge does not bypass plan restrictions.
+
 ## Prerequisites
 
 - A public HTTPS URL for the MCP endpoint (standard port 443).
 - `AION_BRIDGE_TOKEN` configured on the host as a secret.
 - `GITHUB_TOKEN` configured on the host as a secret.
+- The bridge's public hostname included in `AION_BRIDGE_ALLOWED_HOSTS`.
 - The GitHub token must be fine-grained and restricted to `kiannaseri/aion-enterprise`, with Metadata read and Issues read/write. Do not use a classic all-repositories token.
 
 ## Add the connector
 
-1. Open Claude Web and go to **Settings → Connectors** (the exact menu wording may vary).
+1. Open Claude Web and go to **Customize → Connectors** (the exact menu wording may vary).
 2. Choose **Add custom connector**.
 3. Enter a name such as **AION Bridge**.
-4. Enter the deployed MCP URL, including its `/mcp` path if the host uses the default MCP route.
-5. Choose request-header authentication and add:
+4. Enter the deployed MCP URL, including its `/mcp` path.
+5. Under Request headers, add:
    - Header name: `Authorization`
    - Header value: `Bearer <AION_BRIDGE_TOKEN>`
-6. Connect, then inspect the available tools. Enable only the AION Bridge tools.
+6. Finish configuring the connector and enable it in the conversation.
 7. Test with `list_tasks` before creating or commenting on an issue.
 
 ## Important
