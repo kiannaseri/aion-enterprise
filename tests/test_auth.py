@@ -60,3 +60,14 @@ def test_bearer_token_sets_trusted_actor_and_resets_context():
     assert run_asgi(app, [(b"authorization", f"Bearer {chatgpt_token}".encode())])[0]["status"] == 200
     assert observed == ["claude", "chatgpt"]
     assert CURRENT_ACTOR.get() == "unknown"
+
+
+def test_actor_identities_cannot_share_the_same_bearer_token():
+    import pytest
+
+    async def downstream(scope, receive, send):
+        return None
+
+    token = "shared-secret-" + "x" * 40
+    with pytest.raises(ValueError, match="distinct bearer token"):
+        BearerAuthASGI(downstream, {"claude": token, "chatgpt": token})
